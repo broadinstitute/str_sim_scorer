@@ -24,7 +24,6 @@ LOCUS_NAMES = [
 
 
 def get_str_profile_table():
-    global str_profile
     gumbo = gumbo_rest_client.Client(
         authed_session=gumbo_rest_client.create_authorized_session(
             use_default_service_account=False
@@ -67,9 +66,8 @@ def count_shared_alleles(alleles):
     )
     alleles_loci = alleles_loci.fillna(0).astype("int")
 
-    # save row and col names for later
+    # save col names for later
     ids = alleles_loci.columns.tolist()
-    locus_allele_names = ["-".join(x) for x in alleles_loci.index]
 
     # convert to sparse matrix (locus-allele by ID)
     m = sparse.bsr_array(alleles_loci)
