@@ -32,6 +32,9 @@ def get_str_profile_table():
 
     str_profile = gumbo.get("str_profile")
     str_profile = str_profile.replace("NA", pd.NA)
+
+    str_profile["id"] = str_profile["id"].astype("category")
+
     return str_profile
 
 
@@ -50,6 +53,8 @@ def collect_alleles(str_profile):
         .dropna()
         .drop_duplicates()
     )
+
+    alleles[["locus", "allele"]] = alleles[["locus", "allele"]].astype("category")
 
     return alleles
 
@@ -85,7 +90,9 @@ def count_shared_alleles(alleles):
     x_df.index = pd.MultiIndex.from_tuples(x_df.index, names=("r", "c"))  # split index
 
     # replace r-c values with actual IDs, use this single-column df of IDs
-    ids_df = pd.DataFrame({"id": ids})
+    ids_df = pd.DataFrame(
+        {"id": pd.Categorical(ids, categories=alleles["id"].cat.categories)}
+    )
 
     # join based on first profile ID
     ids_df.index.name = "r"
@@ -104,7 +111,7 @@ def count_shared_alleles(alleles):
 def count_common_markers(alleles):
     # count the number of alleles per locus for each profile
     alleles_per_locus = (
-        alleles.loc[:, ["id", "locus"]]
+        alleles[["id", "locus"]]
         .value_counts()
         .to_frame(name="n_alleles")
         .reset_index()
@@ -143,26 +150,31 @@ def count_common_markers(alleles):
     # we don't need pairs representing self-intersections
     common_markers = common_markers.loc[common_markers["id1"].ne(common_markers["id2"])]
 
+    common_markers[["id1", "id2"]] = common_markers[["id1", "id2"]].astype(
+        pd.CategoricalDtype(categories=alleles["id"].cat.categories)
+    )
+
     return common_markers
 
 
 def compute_tanabe_scores(shared_alleles, common_markers):
     # use common_markers as a base data frame (contains all id1-id2 and id2-id1 pairs),
     # then join the shared alleles (no symmetric dups)
-    scores = common_markers.merge(shared_alleles, how="left", on=["id1", "id2"])
+    tanabe_scores = common_markers.merge(shared_alleles, how="left", on=["id1", "id2"])
 
     # if `n` is NA in row id1-id2, then we know we have that data elsewhere as id2-id1
-    scores = scores.dropna(subset="n_shared_alleles")
+    tanabe_scores = tanabe_scores.dropna(subset="n_shared_alleles")
 
-    scores["n_shared_alleles"] = scores["n_shared_alleles"].astype("int")
-    scores["tanabe"] = 2 * scores["n_shared_alleles"] / scores["n_common_markers"]
+    tanabe_scores["n_shared_alleles"] = tanabe_scores["n_shared_alleles"].astype("int")
+    tanabe_scores["tanabe"] = (
+        2 * tanabe_scores["n_shared_alleles"] / tanabe_scores["n_common_markers"]
+    )
 
-    return scores
+    return tanabe_scores
 
 
 def construct_validation_df(str_profile, tanabe_scores):
-    str_profile_meta = str_profile.loc[
-        :,
+    str_profile_meta = str_profile[
         [
             "id",
             "is_reference",
@@ -174,7 +186,7 @@ def construct_validation_df(str_profile, tanabe_scores):
             "source_group",
             "pellet_submitted_date",
             "sample_reference",
-        ],
+        ]
     ]
 
     vdf = tanabe_scores.merge(
