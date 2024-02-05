@@ -69,7 +69,7 @@ def count_shared_alleles(alleles):
     # save col names for later
     ids = alleles_loci.columns.tolist()
 
-    # convert to sparse matrix (locus-allele by ID)
+    # convert to sparse matrix (locus-allele by profile ID)
     m = sparse.bsr_array(alleles_loci)
 
     # get symmetric matrix (ID by ID) of pairwise locus-allele intersection set sizes
@@ -89,11 +89,11 @@ def count_shared_alleles(alleles):
     # replace r-c values with actual IDs, use this single-column df of IDs
     ids_df = pd.DataFrame({"id": ids})
 
-    # join based on first ID
+    # join based on first profile ID
     ids_df.index.name = "r"
     x_df = x_df.join(ids_df, on="r")
 
-    # join based on second ID
+    # join based on second profile ID
     ids_df.index.name = "c"
     x_df = x_df.join(ids_df, on="c", lsuffix="1", rsuffix="2")
 
@@ -172,9 +172,11 @@ def construct_validation_df(str_profile, tanabe_scores):
         ],
     ]
 
-    str_profile_meta.columns = str_profile_meta.columns + "1"
-    vdf = tanabe_scores.merge(str_profile_meta, how="left", on="id1")
-    str_profile_meta.columns = str_profile_meta.columns.str.rstrip("1") + "2"
-    vdf = vdf.merge(str_profile_meta, how="left", on="id2")
+    vdf = tanabe_scores.merge(
+        str_profile_meta, how="left", left_on="id1", right_on="id"
+    ).drop(columns="id")
+    vdf = vdf.merge(
+        str_profile_meta, how="left", left_on="id2", right_on="id", suffixes=("1", "2")
+    ).drop(columns="id")
 
     return vdf
