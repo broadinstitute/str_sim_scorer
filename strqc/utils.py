@@ -1,5 +1,3 @@
-import itertools
-
 import gumbo_rest_client
 import numpy as np
 import pandas as pd
@@ -131,9 +129,16 @@ def count_common_markers(alleles):
     nz_pair_combs = x * xz  # element-wise
     nz_pair_sums = np.sum(nz_pair_combs, axis=1)
 
-    # convert to a long data frame
+    # collect the pairs of profile IDs for the `nz_pair_sums` array using the same
+    # method to ensure the labels match the data
+    ids_arr = np.array(ids, dtype=np.object_)
+    id_pairs = (ids_arr[:, None] + "|" + ids_arr).reshape(-1)
+
+    # convert to a long data frame and extract the two profile IDs
     common_markers = pd.DataFrame(nz_pair_sums, columns=["n_common_markers"])
-    common_markers[["id1", "id2"]] = list(itertools.product(ids, ids))
+    common_markers["ids"] = id_pairs
+    common_markers[["id1", "id2"]] = common_markers["ids"].str.split("|", expand=True)
+    common_markers = common_markers.drop(columns=["ids"])
 
     # we don't need pairs representing self-intersections
     common_markers = common_markers.loc[common_markers["id1"].ne(common_markers["id2"])]
