@@ -1,6 +1,6 @@
 import pandas as pd
 
-from strqc.utils import collect_alleles
+from strqc.utils import collect_alleles, count_shared_alleles
 
 
 class TestCollectAlleles:
@@ -10,12 +10,12 @@ class TestCollectAlleles:
                 {
                     "id": "a",
                     "source_group": "WGS Inferred",
-                    "csf1po": "11, 12",
+                    "csf1po": "11, 12",  # multi-allelic
                     "d13s317": "10",
                     "d16s539": pd.NA,
                     "d18s51": pd.NA,
                     "d21s11": "1",
-                    "d3s1358": "15,14",  # no space between alleles
+                    "d3s1358": "15,14",  # no space after comma
                     "d5s818": pd.NA,
                     "d7s820": pd.NA,
                     "d8s1179": pd.NA,
@@ -46,6 +46,9 @@ class TestCollectAlleles:
             ]
         )
 
+        str_profile = str_profile.sort_values("id")
+        str_profile["id"] = str_profile["id"].astype("category")
+
         observed = collect_alleles(str_profile)
 
         expected = pd.DataFrame(
@@ -63,6 +66,62 @@ class TestCollectAlleles:
                 {"id": "b", "locus": "d21s11", "allele": "30.2"},
                 {"id": "b", "locus": "d21s11", "allele": "31.2"},
                 {"id": "b", "locus": "penta_d", "allele": "9"},
+            ]
+        )
+
+        pd.testing.assert_frame_equal(
+            observed,
+            expected,
+            check_names=False,
+            check_categorical=False,
+            check_dtype=False,  # TODO
+        )
+
+
+class TestCountSharedAlleles:
+    def test_count_shared_alleles(self):
+        alleles = pd.DataFrame(
+            [
+                # partial overlaps
+                {"id": "a", "locus": "csf1po", "allele": "11"},
+                {"id": "a", "locus": "csf1po", "allele": "12"},
+                {"id": "b", "locus": "csf1po", "allele": "12"},
+                {"id": "b", "locus": "csf1po", "allele": "9"},
+                {"id": "c", "locus": "csf1po", "allele": "9"},
+                # overlap, but no allele for "a"
+                {"id": "b", "locus": "d13s317", "allele": "7.1"},
+                {"id": "c", "locus": "d13s317", "allele": "7.1"},
+                # perfect overlap
+                {"id": "a", "locus": "fga", "allele": "8"},
+                {"id": "b", "locus": "fga", "allele": "8"},
+                {"id": "c", "locus": "fga", "allele": "8"},
+                # singular observation
+                {"id": "c", "locus": "penta_d", "allele": "12"},
+                # no overlap
+                {"id": "a", "locus": "penta_e", "allele": "5"},
+                {"id": "b", "locus": "penta_e", "allele": "5.1"},
+                {"id": "c", "locus": "penta_e", "allele": "5.2"},
+                # perfect multi-allelic overlap
+                {"id": "a", "locus": "tpox", "allele": "10"},
+                {"id": "a", "locus": "tpox", "allele": "12"},
+                {"id": "b", "locus": "tpox", "allele": "10"},
+                {"id": "b", "locus": "tpox", "allele": "12"},
+                {"id": "c", "locus": "tpox", "allele": "10"},
+                {"id": "c", "locus": "tpox", "allele": "12"},
+            ],
+            dtype="category",
+        )
+
+        observed = count_shared_alleles(alleles)
+
+        expected = pd.DataFrame(
+            [
+                # csf1po, fga, tpox*2
+                {"n_shared_alleles": 4, "id1": "b", "id2": "a"},
+                # fga, tpox*2
+                {"n_shared_alleles": 3, "id1": "c", "id2": "a"},
+                # csf1po, d13s317, fga, tpox*2
+                {"n_shared_alleles": 5, "id1": "c", "id2": "b"},
             ]
         )
 

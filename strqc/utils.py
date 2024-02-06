@@ -50,6 +50,7 @@ def collect_alleles(str_profile: pd.DataFrame) -> pd.DataFrame:
 
     alleles = alleles.set_index(["id", "locus"])
 
+    # make data frame of unique (profile ID, locus, allele) tuples
     alleles = (
         alleles["allele"]
         .str.extractall(r"(?P<allele>\d+(?:\.\d)?)")
@@ -60,6 +61,12 @@ def collect_alleles(str_profile: pd.DataFrame) -> pd.DataFrame:
         .reset_index(drop=True)
     )
 
+    # keep using categories since this data frame and its derivations are large
+    alleles["id"] = (
+        alleles["id"]
+        .astype("category")
+        .cat.set_categories(str_profile["id"].cat.categories)
+    )
     alleles[["locus", "allele"]] = alleles[["locus", "allele"]].astype("category")
 
     return alleles
