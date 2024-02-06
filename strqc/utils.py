@@ -91,8 +91,8 @@ def count_shared_alleles(alleles: pd.DataFrame) -> pd.DataFrame:
     # get symmetric matrix (ID by ID) of pairwise locus-allele intersection set sizes
     x = m.transpose().dot(m)
 
-    # we only need one of the triangulars
-    x = sparse.tril(x, k=-1)
+    # we only need one of the triangulars to get every pair
+    x = sparse.triu(x, k=1)
 
     # use dictionary-of-keys representation of matrix
     x = x.todok()
@@ -113,6 +113,7 @@ def count_shared_alleles(alleles: pd.DataFrame) -> pd.DataFrame:
 
     # join based on second profile ID
     ids_df.index.name = "c"
+    # because we used the upper triangular, id1 < id2
     x_df = x_df.join(ids_df, on="c", lsuffix="1", rsuffix="2")
 
     # no longer need r, c indexes
@@ -160,8 +161,10 @@ def count_common_markers(alleles: pd.DataFrame) -> pd.DataFrame:
     common_markers[["id1", "id2"]] = common_markers["ids"].str.split("|", expand=True)
     common_markers = common_markers.drop(columns=["ids"])
 
-    # we don't need pairs representing self-intersections
-    common_markers = common_markers.loc[common_markers["id1"].ne(common_markers["id2"])]
+    # we only need pairs where id1 < id2 (like in `count_shared_alleles`)
+    common_markers = common_markers.loc[
+        common_markers["id1"].lt(common_markers["id2"])
+    ].reset_index(drop=True)
 
     common_markers[["id1", "id2"]] = common_markers[["id1", "id2"]].astype(
         pd.CategoricalDtype(categories=alleles["id"].cat.categories)
@@ -173,8 +176,7 @@ def count_common_markers(alleles: pd.DataFrame) -> pd.DataFrame:
 def compute_tanabe_scores(
     shared_alleles: pd.DataFrame, common_markers: pd.DataFrame
 ) -> pd.DataFrame:
-    # use common_markers as a base data frame (contains all id1-id2 and id2-id1 pairs),
-    # then join the shared alleles (no symmetric dups)
+    # use common_markers as a base data frame, join the shared alleles (when available)
     tanabe_scores = common_markers.merge(shared_alleles, how="left", on=["id1", "id2"])
 
     # if `n` is NA in row id1-id2, then we know we have that data elsewhere as id2-id1

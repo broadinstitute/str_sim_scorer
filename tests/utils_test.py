@@ -1,6 +1,6 @@
 import pandas as pd
 
-from strqc.utils import collect_alleles, count_shared_alleles
+from strqc.utils import collect_alleles, count_common_markers, count_shared_alleles
 
 
 class TestCollectAlleles:
@@ -108,6 +108,8 @@ class TestCountSharedAlleles:
                 {"id": "b", "locus": "tpox", "allele": "12"},
                 {"id": "c", "locus": "tpox", "allele": "10"},
                 {"id": "c", "locus": "tpox", "allele": "12"},
+                # profile sharing no alleles with others
+                {"id": "d", "locus": "d7s820", "allele": "15"},
             ],
             dtype="category",
         )
@@ -117,11 +119,74 @@ class TestCountSharedAlleles:
         expected = pd.DataFrame(
             [
                 # csf1po, fga, tpox*2
-                {"n_shared_alleles": 4, "id1": "b", "id2": "a"},
+                {"n_shared_alleles": 4, "id1": "a", "id2": "b"},
                 # fga, tpox*2
-                {"n_shared_alleles": 3, "id1": "c", "id2": "a"},
+                {"n_shared_alleles": 3, "id1": "a", "id2": "c"},
                 # csf1po, d13s317, fga, tpox*2
-                {"n_shared_alleles": 5, "id1": "c", "id2": "b"},
+                {"n_shared_alleles": 5, "id1": "b", "id2": "c"},
+            ]
+        )
+
+        pd.testing.assert_frame_equal(
+            observed,
+            expected,
+            check_names=False,
+            check_categorical=False,
+            check_dtype=False,  # TODO
+        )
+
+
+class TestCountCommonMarkers:
+    def test_count_common_markers(self):
+        alleles = pd.DataFrame(
+            [
+                # partial overlaps
+                {"id": "a", "locus": "csf1po", "allele": "11"},
+                {"id": "a", "locus": "csf1po", "allele": "12"},
+                {"id": "b", "locus": "csf1po", "allele": "12"},
+                {"id": "b", "locus": "csf1po", "allele": "9"},
+                {"id": "c", "locus": "csf1po", "allele": "9"},
+                # overlap, but no allele for "a"
+                {"id": "b", "locus": "d13s317", "allele": "7.1"},
+                {"id": "c", "locus": "d13s317", "allele": "7.1"},
+                # perfect overlap
+                {"id": "a", "locus": "fga", "allele": "8"},
+                {"id": "b", "locus": "fga", "allele": "8"},
+                {"id": "c", "locus": "fga", "allele": "8"},
+                # singular observation
+                {"id": "c", "locus": "penta_d", "allele": "12"},
+                # no overlap
+                {"id": "a", "locus": "penta_e", "allele": "5"},
+                {"id": "b", "locus": "penta_e", "allele": "5.1"},
+                {"id": "c", "locus": "penta_e", "allele": "5.2"},
+                # perfect multi-allelic overlap
+                {"id": "a", "locus": "tpox", "allele": "10"},
+                {"id": "a", "locus": "tpox", "allele": "12"},
+                {"id": "b", "locus": "tpox", "allele": "10"},
+                {"id": "b", "locus": "tpox", "allele": "12"},
+                {"id": "c", "locus": "tpox", "allele": "10"},
+                {"id": "c", "locus": "tpox", "allele": "12"},
+                # profile sharing no alleles with others
+                {"id": "d", "locus": "d7s820", "allele": "15"},
+            ],
+            dtype="category",
+        )
+
+        observed = count_common_markers(alleles)
+
+        expected = pd.DataFrame(
+            [
+                # csf1po*4, fga*2, penta_e*2, tpox*4
+                {"n_common_markers": 12, "id1": "a", "id2": "b"},
+                # csf1po*3, fga*2, penta_e*2, tpox*4
+                {"n_common_markers": 11, "id1": "a", "id2": "c"},
+                # (none)
+                {"n_common_markers": 0, "id1": "a", "id2": "d"},
+                # csf1po*3, d13s317*2, fga*2, penta_e*2, tpox*4
+                {"n_common_markers": 13, "id1": "b", "id2": "c"},
+                # (none)
+                {"n_common_markers": 0, "id1": "b", "id2": "d"},
+                {"n_common_markers": 0, "id1": "c", "id2": "d"},
             ]
         )
 
