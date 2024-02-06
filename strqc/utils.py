@@ -33,6 +33,7 @@ def get_str_profile_table() -> pd.DataFrame:
     str_profile = gumbo.get("str_profile")
     str_profile = str_profile.replace("NA", pd.NA)
 
+    str_profile = str_profile.sort_values("id")
     str_profile["id"] = str_profile["id"].astype("category")
 
     return str_profile
@@ -45,15 +46,18 @@ def collect_alleles(str_profile: pd.DataFrame) -> pd.DataFrame:
     # get all alleles as a long data frame (one allele per profile-locus)
     alleles = str_profile.melt(
         id_vars=["id"], value_vars=LOCUS_NAMES, var_name="locus", value_name="allele"
-    )
+    ).dropna()
+
     alleles = alleles.set_index(["id", "locus"])
+
     alleles = (
         alleles["allele"]
-        .str.split(r"[^\d\.]+", expand=False)
-        .explode()
+        .str.extractall(r"(?P<allele>\d+(?:\.\d)?)")
         .reset_index()
-        .dropna()
+        .drop(columns="match")
         .drop_duplicates()
+        .sort_values(["id", "locus", "allele"])
+        .reset_index(drop=True)
     )
 
     alleles[["locus", "allele"]] = alleles[["locus", "allele"]].astype("category")
