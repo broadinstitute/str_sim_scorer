@@ -21,7 +21,7 @@ LOCUS_NAMES = [
 ]
 
 
-def get_str_profile_table():
+def get_str_profile_table() -> pd.DataFrame:
     gumbo = gumbo_rest_client.Client(
         authed_session=gumbo_rest_client.create_authorized_session(
             use_default_service_account=False
@@ -38,9 +38,11 @@ def get_str_profile_table():
     return str_profile
 
 
-def collect_alleles(str_profile):
+def collect_alleles(str_profile: pd.DataFrame) -> pd.DataFrame:
+    # exclude the longest locus from WGS-derived profiles since it's unreliable
     str_profile.loc[str_profile["source_group"].eq("WGS Inferred"), "d21s11"] = pd.NA
 
+    # get all alleles as a long data frame (one allele per profile-locus)
     alleles = str_profile.melt(
         id_vars=["id"], value_vars=LOCUS_NAMES, var_name="locus", value_name="allele"
     )
@@ -59,7 +61,7 @@ def collect_alleles(str_profile):
     return alleles
 
 
-def count_shared_alleles(alleles):
+def count_shared_alleles(alleles: pd.DataFrame) -> pd.DataFrame:
     # pivot alleles table to indicate the presence of a locus+allele (the rows) in each
     # profile (the columns)
     alleles_loci = alleles.copy()
@@ -108,7 +110,7 @@ def count_shared_alleles(alleles):
     return shared_alleles
 
 
-def count_common_markers(alleles):
+def count_common_markers(alleles: pd.DataFrame) -> pd.DataFrame:
     # count the number of alleles per locus for each profile
     alleles_per_locus = (
         alleles[["id", "locus"]]
@@ -157,7 +159,9 @@ def count_common_markers(alleles):
     return common_markers
 
 
-def compute_tanabe_scores(shared_alleles, common_markers):
+def compute_tanabe_scores(
+    shared_alleles: pd.DataFrame, common_markers: pd.DataFrame
+) -> pd.DataFrame:
     # use common_markers as a base data frame (contains all id1-id2 and id2-id1 pairs),
     # then join the shared alleles (no symmetric dups)
     tanabe_scores = common_markers.merge(shared_alleles, how="left", on=["id1", "id2"])
@@ -173,7 +177,9 @@ def compute_tanabe_scores(shared_alleles, common_markers):
     return tanabe_scores
 
 
-def construct_validation_df(str_profile, tanabe_scores):
+def construct_validation_df(
+    str_profile: pd.DataFrame, tanabe_scores: pd.DataFrame
+) -> pd.DataFrame:
     str_profile_meta = str_profile[
         [
             "id",
@@ -196,4 +202,47 @@ def construct_validation_df(str_profile, tanabe_scores):
         str_profile_meta, how="left", left_on="id2", right_on="id", suffixes=("1", "2")
     ).drop(columns="id")
 
+    vdf = vdf.reindex(
+        [
+            "id1",
+            "id2",
+            "patient_id1",
+            "patient_id2",
+            "n_common_markers",
+            "n_shared_alleles",
+            "tanabe",
+            "model_condition_id1",
+            "model_condition_id2",
+            "is_reference1",
+            "is_reference2",
+            "source1",
+            "source2",
+            "source_group1",
+            "source_group2",
+            "sample_reference1",
+            "sample_reference2",
+            "comments1",
+            "comments2",
+            "mouse1",
+            "mouse2",
+            "pellet_submitted_date1",
+            "pellet_submitted_date2",
+        ],
+        axis=1,
+    )
+
+    vdf = vdf.sort_values(["patient_id1", "patient_id2"])
+
     return vdf
+
+
+def check_unexpected_mismatches(vdf: pd.DataFrame) -> pd.DataFrame:
+    umismatch = vdf[vdf["patient_id1"].eq(vdf["patient_id2"]) & vdf["tanabe"].lt(0.6)]
+    return umismatch
+    # umismatch.to_csv("~/Desktop/mismatch.csv", index=False)
+
+
+def check_unexpected_matches(vdf: pd.DataFrame) -> pd.DataFrame:
+    umatch = vdf[vdf["patient_id1"].ne(vdf["patient_id2"]) & vdf["tanabe"].ge(0.9)]
+    # umatch.to_csv("~/Desktop/match.csv", index=False)
+    return umatch
