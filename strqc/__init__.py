@@ -1,6 +1,6 @@
 from importlib import metadata as importlib_metadata
 
-import compare
+from compare import compare
 
 
 def get_version() -> str:
