@@ -1,0 +1,258 @@
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from strqc import compare
+
+
+class TestCompare:
+    def test_compare_two_profiles_1shared_as_df(self):
+        df = pd.DataFrame(
+            [
+                {
+                    "id": "a",
+                    "source_group": "WGS Inferred",  # column isn't used
+                    "csf1po": "11, 12",  # multi-allelic
+                    "d13s317": "10",
+                    "d16s539": pd.NA,
+                    "d18s51": pd.NA,
+                    "d21s11": "1",
+                    "d3s1358": "15,14",  # no space after comma
+                    "d5s818": pd.NA,
+                    "d7s820": pd.NA,
+                    "d8s1179": pd.NA,
+                    "fga": pd.NA,
+                    "penta_d": pd.NA,
+                    "penta_e": "11.1",  # partial repeat
+                    "th01": pd.NA,
+                    "tpox": "9, 9",  # homozygous (should be treated as just "9")
+                },
+                {
+                    "id": "b",
+                    "source_group": "Mnemosyne",
+                    "csf1po": "9, 12",
+                    "d13s317": pd.NA,
+                    "d16s539": pd.NA,
+                    "d18s51": pd.NA,
+                    "d21s11": "29, 30.2, 31.2",  # three of them
+                    "d3s1358": pd.NA,
+                    "d5s818": pd.NA,
+                    "d7s820": "zzz",  # invalid (drop)
+                    "d8s1179": pd.NA,
+                    "fga": pd.NA,
+                    "penta_d": "9,",  # trailing comma
+                    "penta_e": pd.NA,
+                    "th01": pd.NA,
+                    "tpox": pd.NA,
+                },
+            ]
+        )
+
+        observed = compare(
+            df,
+            id_col_name="id",
+            locus_col_names=[
+                "csf1po",
+                "d13s317",
+                "d16s539",
+                "d18s51",
+                "d21s11",
+                "d3s1358",
+                "d5s818",
+                "d7s820",
+                "d8s1179",
+                "fga",
+                "penta_d",
+                "penta_e",
+                "th01",
+                "tpox",
+            ],
+            output="df",
+        )
+
+        expected = pd.DataFrame(
+            [
+                {
+                    "id1": "a",
+                    "id2": "b",
+                    # csf1po-12 is only shared allele
+                    "n_shared_alleles": 1,
+                    # csf1po*2+csf1po*2, d21s11+d21s11*3
+                    "n_common_markers": 8,
+                    # 2*1/8
+                    "tanabe": 0.25,
+                },
+            ]
+        )
+
+        pd.testing.assert_frame_equal(
+            observed,
+            expected,
+            check_names=False,
+            check_categorical=False,
+            check_dtype=False,
+        )
+
+    def test_compare_two_profiles_1shared_as_symmetric_df(self):
+        df = pd.DataFrame(
+            [
+                {
+                    "id": "a",
+                    "source_group": "WGS Inferred",  # column isn't used
+                    "csf1po": "11, 12",  # multi-allelic
+                    "d13s317": "10",
+                    "d16s539": pd.NA,
+                    "d18s51": pd.NA,
+                    "d21s11": "1",
+                    "d3s1358": "15,14",  # no space after comma
+                    "d5s818": pd.NA,
+                    "d7s820": pd.NA,
+                    "d8s1179": pd.NA,
+                    "fga": pd.NA,
+                    "penta_d": pd.NA,
+                    "penta_e": "11.1",  # partial repeat
+                    "th01": pd.NA,
+                    "tpox": "9, 9",  # homozygous (should be treated as just "9")
+                },
+                {
+                    "id": "b",
+                    "source_group": "Mnemosyne",
+                    "csf1po": "9, 12",
+                    "d13s317": pd.NA,
+                    "d16s539": pd.NA,
+                    "d18s51": pd.NA,
+                    "d21s11": "29, 30.2, 31.2",  # three of them
+                    "d3s1358": pd.NA,
+                    "d5s818": pd.NA,
+                    "d7s820": "zzz",  # invalid (drop)
+                    "d8s1179": pd.NA,
+                    "fga": pd.NA,
+                    "penta_d": "9,",  # trailing comma
+                    "penta_e": pd.NA,
+                    "th01": pd.NA,
+                    "tpox": pd.NA,
+                },
+            ]
+        )
+
+        observed = compare(
+            df,
+            id_col_name="id",
+            locus_col_names=[
+                "csf1po",
+                "d13s317",
+                "d16s539",
+                "d18s51",
+                "d21s11",
+                "d3s1358",
+                "d5s818",
+                "d7s820",
+                "d8s1179",
+                "fga",
+                "penta_d",
+                "penta_e",
+                "th01",
+                "tpox",
+            ],
+            output="symmetric_df",
+        )
+
+        expected = pd.DataFrame(
+            [
+                {
+                    "id1": "a",
+                    "id2": "b",
+                    "n_shared_alleles": 1,
+                    "n_common_markers": 8,
+                    "tanabe": 0.25,
+                },
+                {
+                    "id1": "b",
+                    "id2": "a",
+                    "n_shared_alleles": 1,
+                    "n_common_markers": 8,
+                    "tanabe": 0.25,
+                },
+            ]
+        )
+
+        pd.testing.assert_frame_equal(
+            observed,
+            expected,
+            check_names=False,
+            check_categorical=False,
+            check_dtype=False,
+        )
+
+    def test_compare_two_profiles_1shared_as_array(self):
+        df = pd.DataFrame(
+            [
+                {
+                    "id": "a",
+                    "source_group": "WGS Inferred",  # column isn't used
+                    "csf1po": "11, 12",  # multi-allelic
+                    "d13s317": "10",
+                    "d16s539": pd.NA,
+                    "d18s51": pd.NA,
+                    "d21s11": "1",
+                    "d3s1358": "15,14",  # no space after comma
+                    "d5s818": pd.NA,
+                    "d7s820": pd.NA,
+                    "d8s1179": pd.NA,
+                    "fga": pd.NA,
+                    "penta_d": pd.NA,
+                    "penta_e": "11.1",  # partial repeat
+                    "th01": pd.NA,
+                    "tpox": "9, 9",  # homozygous (should be treated as just "9")
+                },
+                {
+                    "id": "b",
+                    "source_group": "Mnemosyne",
+                    "csf1po": "9, 12",
+                    "d13s317": pd.NA,
+                    "d16s539": pd.NA,
+                    "d18s51": pd.NA,
+                    "d21s11": "29, 30.2, 31.2",  # three of them
+                    "d3s1358": pd.NA,
+                    "d5s818": pd.NA,
+                    "d7s820": "zzz",  # invalid (drop)
+                    "d8s1179": pd.NA,
+                    "fga": pd.NA,
+                    "penta_d": "9,",  # trailing comma
+                    "penta_e": pd.NA,
+                    "th01": pd.NA,
+                    "tpox": pd.NA,
+                },
+            ]
+        )
+
+        observed = compare(
+            df,
+            id_col_name="id",
+            locus_col_names=[
+                "csf1po",
+                "d13s317",
+                "d16s539",
+                "d18s51",
+                "d21s11",
+                "d3s1358",
+                "d5s818",
+                "d7s820",
+                "d8s1179",
+                "fga",
+                "penta_d",
+                "penta_e",
+                "th01",
+                "tpox",
+            ],
+            output="array",
+        )
+
+        expected = (
+            np.array([[1.0, 0.25], [0.25, 1.0]]),
+            ["a", "b"],
+        )
+
+        np.testing.assert_array_equal(observed[0], expected[0])
+        assert observed[1] == observed[1]

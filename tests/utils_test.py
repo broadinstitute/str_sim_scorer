@@ -2,7 +2,12 @@ from __future__ import annotations
 
 import pandas as pd
 
-from strqc.utils import collect_alleles, count_common_markers, count_shared_alleles
+from strqc.utils import (
+    collect_alleles,
+    count_common_markers,
+    count_shared_alleles,
+    reflect_tanabe_scores,
+)
 
 
 class TestCollectAlleles:
@@ -96,7 +101,7 @@ class TestCollectAlleles:
             expected,
             check_names=False,
             check_categorical=False,
-            check_dtype=False,  # TODO
+            check_dtype=False,
         )
 
 
@@ -154,7 +159,7 @@ class TestCountSharedAlleles:
             expected,
             check_names=False,
             check_categorical=False,
-            check_dtype=False,  # TODO
+            check_dtype=False,
         )
 
 
@@ -217,5 +222,91 @@ class TestCountCommonMarkers:
             expected,
             check_names=False,
             check_categorical=False,
-            check_dtype=False,  # TODO
+            check_dtype=False,
+        )
+
+
+class TestReflectTanabeScores:
+    def test_reflect_tanabe_scores(self):
+        tanabe_scores = pd.DataFrame(
+            [
+                {
+                    "id1": "a",
+                    "id2": "b",
+                    "n_shared_alleles": 1,
+                    "n_common_markers": 8,
+                    "tanabe": 0.25,
+                },
+                {
+                    "id1": "a",
+                    "id2": "c",
+                    "n_shared_alleles": 0,
+                    "n_common_markers": 8,
+                    "tanabe": 0,
+                },
+                {
+                    "id1": "b",
+                    "id2": "c",
+                    "n_shared_alleles": 6,
+                    "n_common_markers": 10,
+                    "tanabe": 0.6,
+                },
+            ]
+        )
+
+        observed = reflect_tanabe_scores(tanabe_scores)
+
+        expected = pd.DataFrame(
+            [
+                {
+                    "id1": "a",
+                    "id2": "b",
+                    "n_shared_alleles": 1,
+                    "n_common_markers": 8,
+                    "tanabe": 0.25,
+                },
+                {
+                    "id1": "a",
+                    "id2": "c",
+                    "n_shared_alleles": 0,
+                    "n_common_markers": 8,
+                    "tanabe": 0,
+                },
+                {
+                    "id1": "b",
+                    "id2": "c",
+                    "n_shared_alleles": 6,
+                    "n_common_markers": 10,
+                    "tanabe": 0.6,
+                },
+                {
+                    "id1": "b",
+                    "id2": "a",
+                    "n_shared_alleles": 1,
+                    "n_common_markers": 8,
+                    "tanabe": 0.25,
+                },
+                {
+                    "id1": "c",
+                    "id2": "a",
+                    "n_shared_alleles": 0,
+                    "n_common_markers": 8,
+                    "tanabe": 0,
+                },
+                {
+                    "id1": "c",
+                    "id2": "b",
+                    "n_shared_alleles": 6,
+                    "n_common_markers": 10,
+                    "tanabe": 0.6,
+                },
+            ]
+        )
+
+        pd.testing.assert_frame_equal(
+            observed,
+            expected,
+            check_names=False,
+            check_categorical=False,
+            check_dtype=False,
         )

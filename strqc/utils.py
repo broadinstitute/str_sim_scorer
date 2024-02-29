@@ -32,12 +32,9 @@ def collect_alleles(
     )
 
     # keep using categories since this data frame and its derivations are large
-    alleles["id"] = (
-        alleles["id"]
-        .astype("category")
-        .cat.set_categories(str_profile["id"].cat.categories)
+    alleles[["id", "locus", "allele"]] = alleles[["id", "locus", "allele"]].astype(
+        "category"
     )
-    alleles[["locus", "allele"]] = alleles[["locus", "allele"]].astype("category")
 
     return alleles
 
@@ -158,3 +155,20 @@ def compute_tanabe_scores(
     )
 
     return tanabe_scores
+
+
+def reflect_tanabe_scores(tanabe_scores: pd.DataFrame) -> pd.DataFrame:
+    tanabe_scores_reflect = tanabe_scores.copy()
+    tanabe_scores_reflect[["id1", "id2"]] = tanabe_scores_reflect[["id2", "id1"]]
+
+    return pd.concat([tanabe_scores, tanabe_scores_reflect], ignore_index=True)
+
+
+def scores_df_to_np(tanabe_scores: pd.DataFrame) -> (np.ndarray, list[str]):
+    symm_df = tanabe_scores.set_index(["id1", "id2"])["tanabe"].unstack()
+
+    arr = symm_df.values
+    arr = np.triu(arr) + np.triu(arr, 1).T
+    np.fill_diagonal(arr, 1)
+
+    return arr, symm_df.columns.tolist()
