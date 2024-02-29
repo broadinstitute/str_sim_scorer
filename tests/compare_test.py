@@ -7,7 +7,7 @@ from strqc import compare
 
 
 class TestCompare:
-    def test_compare_two_profiles_1shared_as_df(self):
+    def test_compare_two_profiles_as_df(self):
         df = pd.DataFrame(
             [
                 {
@@ -94,7 +94,7 @@ class TestCompare:
             check_dtype=False,
         )
 
-    def test_compare_two_profiles_1shared_as_symmetric_df(self):
+    def test_compare_two_profiles_as_symmetric_df(self):
         df = pd.DataFrame(
             [
                 {
@@ -185,7 +185,7 @@ class TestCompare:
             check_dtype=False,
         )
 
-    def test_compare_two_profiles_1shared_as_array(self):
+    def test_compare_two_profiles_as_array(self):
         df = pd.DataFrame(
             [
                 {
@@ -256,3 +256,129 @@ class TestCompare:
 
         np.testing.assert_array_equal(observed[0], expected[0])
         assert observed[1] == observed[1]
+
+    def test_compare_three_profiles_as_df(self):
+        df = pd.DataFrame(
+            [
+                {
+                    "id": "a",
+                    "source_group": "WGS Inferred",
+                    "csf1po": "11, 12",
+                    "d13s317": "10",
+                    "d16s539": pd.NA,
+                    "d18s51": pd.NA,
+                    "d21s11": "1",
+                    "d3s1358": "15,14",
+                    "d5s818": pd.NA,
+                    "d7s820": pd.NA,
+                    "d8s1179": pd.NA,
+                    "fga": pd.NA,
+                    "penta_d": pd.NA,
+                    "penta_e": "11.1",
+                    "th01": pd.NA,
+                    "tpox": "9, 9",
+                },
+                {
+                    "id": "b",
+                    "source_group": "Mnemosyne",
+                    "csf1po": "9, 12",
+                    "d13s317": pd.NA,
+                    "d16s539": pd.NA,
+                    "d18s51": pd.NA,
+                    "d21s11": "29, 30.2, 31.2",
+                    "d3s1358": pd.NA,
+                    "d5s818": pd.NA,
+                    "d7s820": "zzz",
+                    "d8s1179": pd.NA,
+                    "fga": pd.NA,
+                    "penta_d": "9,",
+                    "penta_e": pd.NA,
+                    "th01": pd.NA,
+                    "tpox": pd.NA,
+                },
+                # c is a copy of b but without data for d21s11
+                {
+                    "id": "c",
+                    "source_group": "Mnemosyne",
+                    "csf1po": "9, 12",
+                    "d13s317": pd.NA,
+                    "d16s539": pd.NA,
+                    "d18s51": pd.NA,
+                    "d21s11": pd.NA,
+                    "d3s1358": pd.NA,
+                    "d5s818": pd.NA,
+                    "d7s820": "zzz",
+                    "d8s1179": pd.NA,
+                    "fga": pd.NA,
+                    "penta_d": "9,",
+                    "penta_e": pd.NA,
+                    "th01": pd.NA,
+                    "tpox": pd.NA,
+                },
+            ]
+        )
+
+        observed = compare(
+            df,
+            id_col_name="id",
+            locus_col_names=[
+                "csf1po",
+                "d13s317",
+                "d16s539",
+                "d18s51",
+                "d21s11",
+                "d3s1358",
+                "d5s818",
+                "d7s820",
+                "d8s1179",
+                "fga",
+                "penta_d",
+                "penta_e",
+                "th01",
+                "tpox",
+            ],
+            output="df",
+        )
+
+        expected = pd.DataFrame(
+            [
+                {
+                    "id1": "a",
+                    "id2": "b",
+                    # csf1po-12 is only shared allele
+                    "n_shared_alleles": 1,
+                    # csf1po*2+csf1po*2, d21s11+d21s11*3
+                    "n_common_markers": 8,
+                    # 2*1/8
+                    "tanabe": 0.25,
+                },
+                {
+                    "id1": "a",
+                    "id2": "c",
+                    # csf1po-12 is only shared allele
+                    "n_shared_alleles": 1,
+                    # csf1po*2+csf1po*2
+                    "n_common_markers": 4,
+                    # 2*1/4
+                    "tanabe": 0.5,
+                },
+                {
+                    "id1": "b",
+                    "id2": "c",
+                    # csf1po*2, penta_d
+                    "n_shared_alleles": 3,
+                    # csf1po*4+penta_d*2
+                    "n_common_markers": 6,
+                    # 2*1/8
+                    "tanabe": 1.0,
+                },
+            ]
+        )
+
+        pd.testing.assert_frame_equal(
+            observed,
+            expected,
+            check_names=False,
+            check_categorical=False,
+            check_dtype=False,
+        )

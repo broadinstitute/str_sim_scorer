@@ -6,10 +6,20 @@ from scipy import sparse
 
 
 def collect_alleles(
-    str_profile: pd.DataFrame, id_col_name: str, locus_col_names: list[str]
+    df: pd.DataFrame, id_col_name: str, locus_col_names: list[str]
 ) -> pd.DataFrame:
+    """
+    Given a data frame and the column names containing ID and STR loci, return a long
+    data frame of unique alleles at observed loci for every ID.
+
+    :param df: a data frame of STR profile data
+    :param id_col_name: the name of the column containing an ID
+    :param locus_col_names: the names of columns containing STR loci
+    :return: a data frame of unique (ID, locus, allele) records
+    """
+
     # get all alleles as a long data frame (one allele per profile-locus)
-    alleles = str_profile.melt(
+    alleles = df.melt(
         id_vars=[id_col_name],
         value_vars=locus_col_names,
         var_name="locus",
@@ -20,7 +30,7 @@ def collect_alleles(
 
     alleles = alleles.set_index(["id", "locus"])
 
-    # make data frame of unique (profile ID, locus, allele) tuples
+    # make data frame of unique (ID, locus, allele) records
     alleles = (
         alleles["allele"]
         .str.extractall(r"(?P<allele>\d+(?:\.\d)?)")
@@ -31,7 +41,7 @@ def collect_alleles(
         .reset_index(drop=True)
     )
 
-    # keep using categories since this data frame and its derivations are large
+    # keep using categories since this data frame and its derivations might be large
     alleles[["id", "locus", "allele"]] = alleles[["id", "locus", "allele"]].astype(
         "category"
     )
@@ -40,6 +50,15 @@ def collect_alleles(
 
 
 def count_shared_alleles(alleles: pd.DataFrame) -> pd.DataFrame:
+    """
+    For all pairs of IDs in the `alleles` data frame, count the number of shared alleles
+    at common loci.
+
+    :param alleles: a data frame of unique (ID, locus, allele) records
+    :return: a data frame counting the number of shared alleles at loci common to pairs
+    of IDs
+    """
+
     # pivot alleles table to indicate the presence of a locus+allele (the rows) in each
     # profile (the columns)
     alleles_loci = alleles.copy()
@@ -52,7 +71,7 @@ def count_shared_alleles(alleles: pd.DataFrame) -> pd.DataFrame:
     # save col names for later
     ids = alleles_loci.columns.tolist()
 
-    # convert to sparse matrix (locus-allele by profile ID)
+    # convert to sparse matrix (locus-allele by ID)
     m = sparse.bsr_array(alleles_loci)
 
     # get symmetric matrix (ID by ID) of pairwise locus-allele intersection set sizes
@@ -74,11 +93,11 @@ def count_shared_alleles(alleles: pd.DataFrame) -> pd.DataFrame:
         {"id": pd.Categorical(ids, categories=alleles["id"].cat.categories)}
     )
 
-    # join based on first profile ID
+    # join based on first ID
     ids_df.index.name = "r"
     x_df = x_df.join(ids_df, on="r")
 
-    # join based on second profile ID
+    # join based on second ID
     ids_df.index.name = "c"
     # because we used the upper triangular, id1 < id2
     x_df = x_df.join(ids_df, on="c", lsuffix="1", rsuffix="2")
@@ -90,6 +109,14 @@ def count_shared_alleles(alleles: pd.DataFrame) -> pd.DataFrame:
 
 
 def count_common_markers(alleles: pd.DataFrame) -> pd.DataFrame:
+    """
+    For all pairs of IDs in the `alleles` data frame, sum the number of alleles observed
+    in both records, excluding loci that are observed in only one of them.
+
+    :param alleles: a data frame of unique (ID, locus, allele) records
+    :return: a data frame counting the number of alleles at loci common to pairs of IDs
+    """
+
     # count the number of alleles per locus for each profile
     alleles_per_locus = (
         alleles[["id", "locus"]]
@@ -117,12 +144,12 @@ def count_common_markers(alleles: pd.DataFrame) -> pd.DataFrame:
     nz_pair_combs = x * xz  # element-wise
     nz_pair_sums = np.sum(nz_pair_combs, axis=1)
 
-    # collect the pairs of profile IDs for the `nz_pair_sums` array using the same
+    # collect the pairs of IDs for the `nz_pair_sums` array using the same
     # method to ensure the labels match the data
     ids_arr = np.array(ids, dtype=np.object_)
     id_pairs = (ids_arr[:, None] + "|" + ids_arr).reshape(-1)
 
-    # convert to a long data frame and extract the two profile IDs
+    # convert to a long data frame and extract the two IDs
     common_markers = pd.DataFrame(nz_pair_sums, columns=["n_common_markers"])
     common_markers["ids"] = id_pairs
     common_markers[["id1", "id2"]] = common_markers["ids"].str.split("|", expand=True)
@@ -143,6 +170,17 @@ def count_common_markers(alleles: pd.DataFrame) -> pd.DataFrame:
 def compute_tanabe_scores(
     shared_alleles: pd.DataFrame, common_markers: pd.DataFrame
 ) -> pd.DataFrame:
+    """
+    Compute the Tanabe score for pairs of IDs, given previously-calculated counts of
+    shared alleles and common markers.
+
+    :param shared_alleles: a data frame counting the number of shared alleles at loci
+    common to pairs of IDs
+    :param common_markers: a data frame counting the number of alleles at loci common to
+    pairs of IDs
+    :return: a data frame with Tanabe scores for pairs of IDs
+    """
+
     # use common_markers as a base data frame, join the shared alleles (when available)
     tanabe_scores = common_markers.merge(shared_alleles, how="left", on=["id1", "id2"])
 
@@ -158,6 +196,15 @@ def compute_tanabe_scores(
 
 
 def reflect_tanabe_scores(tanabe_scores: pd.DataFrame) -> pd.DataFrame:
+    """
+    Given a data frame of Tanabe scores for records like (id1, id2, score), append rows
+    like (id2, id1, score).
+
+    :param tanabe_scores: a data frame with Tanabe scores for pairs of IDs
+    :return: a data frame of Tanabe scores with rows for both (id1, id2) and (id2, id1)
+    pairs
+    """
+
     tanabe_scores_reflect = tanabe_scores.copy()
     tanabe_scores_reflect[["id1", "id2"]] = tanabe_scores_reflect[["id2", "id1"]]
 
@@ -165,6 +212,14 @@ def reflect_tanabe_scores(tanabe_scores: pd.DataFrame) -> pd.DataFrame:
 
 
 def scores_df_to_np(tanabe_scores: pd.DataFrame) -> (np.ndarray, list[str]):
+    """
+    Convert the symmetric Tanabe scores data frame to a numpy array
+
+    :param tanabe_scores: a data frame of Tanabe scores
+    :return: a symmetric numpy array and a list of IDs corresponding to the row and
+    column names
+    """
+
     symm_df = tanabe_scores.set_index(["id1", "id2"])["tanabe"].unstack()
 
     arr = symm_df.values
