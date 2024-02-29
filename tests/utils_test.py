@@ -12,7 +12,7 @@ from strqc.utils import (
 
 class TestCollectAlleles:
     def test_collect_alleles(self):
-        str_profile = pd.DataFrame(
+        df = pd.DataFrame(
             [
                 {
                     "id": "a",
@@ -53,11 +53,11 @@ class TestCollectAlleles:
             ]
         )
 
-        str_profile = str_profile.sort_values("id")
-        str_profile["id"] = str_profile["id"].astype("category")
+        df = df.sort_values("id")
+        df["id"] = df["id"].astype("category")
 
         observed = collect_alleles(
-            str_profile,
+            df,
             id_col_name="id",
             locus_col_names=[
                 "csf1po",
