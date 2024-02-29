@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import pandas as pd
 
 from strqc.utils import collect_alleles, count_common_markers, count_shared_alleles
@@ -38,7 +40,7 @@ class TestCollectAlleles:
                     "d7s820": "zzz",  # invalid (drop)
                     "d8s1179": pd.NA,
                     "fga": pd.NA,
-                    "penta_d": "9,",  # invalid (trailing comma)
+                    "penta_d": "9,",  # trailing comma
                     "penta_e": pd.NA,
                     "th01": pd.NA,
                     "tpox": pd.NA,
@@ -49,13 +51,33 @@ class TestCollectAlleles:
         str_profile = str_profile.sort_values("id")
         str_profile["id"] = str_profile["id"].astype("category")
 
-        observed = collect_alleles(str_profile)
+        observed = collect_alleles(
+            str_profile,
+            id_col_name="id",
+            locus_col_names=[
+                "csf1po",
+                "d13s317",
+                "d16s539",
+                "d18s51",
+                "d21s11",
+                "d3s1358",
+                "d5s818",
+                "d7s820",
+                "d8s1179",
+                "fga",
+                "penta_d",
+                "penta_e",
+                "th01",
+                "tpox",
+            ],
+        )
 
         expected = pd.DataFrame(
             [
                 {"id": "a", "locus": "csf1po", "allele": "11"},
                 {"id": "a", "locus": "csf1po", "allele": "12"},
                 {"id": "a", "locus": "d13s317", "allele": "10"},
+                {"id": "a", "locus": "d21s11", "allele": "1"},
                 {"id": "a", "locus": "d3s1358", "allele": "14"},
                 {"id": "a", "locus": "d3s1358", "allele": "15"},
                 {"id": "a", "locus": "penta_e", "allele": "11.1"},

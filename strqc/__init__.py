@@ -1,6 +1,8 @@
+from __future__ import annotations
+
 from importlib import metadata as importlib_metadata
 
-from compare import compare
+from .compare import compare
 
 
 def get_version() -> str:
