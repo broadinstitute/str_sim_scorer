@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pandas as pd
+
 from str_sim_scorer.utils import (
     collect_alleles,
     count_common_markers,
