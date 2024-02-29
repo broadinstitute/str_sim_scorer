@@ -1,2 +1,2 @@
-STR Fingerprint Quality Control
+STR Similarity Scorer
 ---

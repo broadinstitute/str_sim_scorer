@@ -4,8 +4,7 @@ from typing import Literal
 
 import numpy as np
 import pandas as pd
-
-from strqc.utils import (
+from str_sim_scorer.utils import (
     collect_alleles,
     compute_tanabe_scores,
     count_common_markers,
@@ -30,21 +29,30 @@ def compare(
     :param locus_col_names: the names of columns containing STR loci
     :param output: the output format requested (data frame, symmetric data frame, array)
     :return: a data frame of Tanabe scores, or an array of Tanabe scores along with its
-    row/column names
+    row/column names (the IDs)
     """
 
+    # get long data frame of unique (ID, locus, allele) records
     alleles = collect_alleles(df, id_col_name, locus_col_names)
+
+    # count alleles shared by pairs of IDs
     shared_alleles = count_shared_alleles(alleles)
+
+    # sum markers at common loci for all pairs of IDs
     common_markers = count_common_markers(alleles)
+
+    # compute the Tanabe score (non-empty markers ode)
     tanabe_scores = compute_tanabe_scores(shared_alleles, common_markers)
 
     if output != "df":
+        # duplicate rows for (id1, id2) scores as (id2, id1)
         tanabe_scores = reflect_tanabe_scores(tanabe_scores)
 
     if output == "array":
+        # return as a symmetric array along with its row/column names (the IDs)
         return scores_df_to_np(tanabe_scores)
 
-    # use original id col name format and reorder colums
+    # use original id column name format and reorder columns
     tanabe_scores = tanabe_scores.rename(
         columns={"id1": f"{id_col_name}1", "id2": f"{id_col_name}2"}
     )[

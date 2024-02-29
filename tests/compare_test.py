@@ -2,8 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-
-from strqc import compare
+from str_sim_scorer import compare
 
 
 class TestCompare:

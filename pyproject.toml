@@ -1,10 +1,10 @@
 [tool.poetry]
-name = "strqc"
+name = "str_sim_scorer"
 version = "0.1.0"
 description = ""
 authors = []
 readme = "README.md"
-packages = [{include = "strqc"}]
+packages = [{include = "str_sim_scorer"}]
 
 [tool.poetry.dependencies]
 python = "^3.9"
