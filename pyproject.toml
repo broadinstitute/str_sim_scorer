@@ -14,6 +14,7 @@ scipy = "^1.12.0"
 
 [tool.poetry.group.dev.dependencies]
 ruff = "^0.2.0"
+pyright = "^1.1.348"
 
 [tool.poetry.group.test.dependencies]
 pytest = "^7.4.4"
@@ -26,3 +27,7 @@ build-backend = "poetry.core.masonry.api"
 select = [
     "I",  # isort formatting
 ]
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"

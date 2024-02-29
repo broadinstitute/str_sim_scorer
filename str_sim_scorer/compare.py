@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, Tuple
 
 import numpy as np
 import pandas as pd
+
 from str_sim_scorer.utils import (
     collect_alleles,
     compute_tanabe_scores,
@@ -19,7 +20,7 @@ def compare(
     id_col_name: str,
     locus_col_names: list[str],
     output: Literal["df", "symmetric_df", "array"],
-) -> pd.DataFrame | (np.array, list[str]):
+) -> pd.DataFrame | Tuple[np.ndarray, list[str]]:
     """
     Given a data frame containing STR profile data and column name information, compute
     the Tanabe score ("non-empty markers" mode) for all pairs of records.

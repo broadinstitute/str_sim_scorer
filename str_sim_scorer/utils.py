@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Tuple
+
 import numpy as np
 import pandas as pd
 from scipy import sparse
@@ -211,7 +213,7 @@ def reflect_tanabe_scores(tanabe_scores: pd.DataFrame) -> pd.DataFrame:
     return pd.concat([tanabe_scores, tanabe_scores_reflect], ignore_index=True)
 
 
-def scores_df_to_np(tanabe_scores: pd.DataFrame) -> (np.ndarray, list[str]):
+def scores_df_to_np(tanabe_scores: pd.DataFrame) -> Tuple[np.ndarray, list[str]]:
     """
     Convert the symmetric Tanabe scores data frame to a numpy array
 
