@@ -9,7 +9,7 @@ from str_sim_scorer.utils import (
     collect_alleles,
     compute_tanabe_scores,
     count_common_markers,
-    count_shared_alleles,
+    count_overlaps,
     reflect_tanabe_scores,
     scores_df_to_np,
 )
@@ -37,7 +37,12 @@ def compare(
     alleles = collect_alleles(df, id_col_name, locus_col_names)
 
     # count alleles shared by pairs of IDs
-    shared_alleles = count_shared_alleles(alleles)
+    shared_alleles = count_overlaps(
+        alleles,
+        pivot_index_cols=["locus", "allele"],
+        id_col_name="id",
+        overlap_col_name="n_shared_alleles",
+    )
 
     # sum markers at common loci for all pairs of IDs
     common_markers = count_common_markers(alleles)

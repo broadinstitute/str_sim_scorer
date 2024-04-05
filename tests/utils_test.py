@@ -5,7 +5,7 @@ import pandas as pd
 from str_sim_scorer.utils import (
     collect_alleles,
     count_common_markers,
-    count_shared_alleles,
+    count_overlaps,
     reflect_tanabe_scores,
 )
 
@@ -141,7 +141,12 @@ class TestCountSharedAlleles:
             dtype="category",
         )
 
-        observed = count_shared_alleles(alleles)
+        observed = count_overlaps(
+            alleles,
+            pivot_index_cols=["locus", "allele"],
+            id_col_name="id",
+            overlap_col_name="n_shared_alleles",
+        )
 
         expected = pd.DataFrame(
             [
@@ -149,8 +154,11 @@ class TestCountSharedAlleles:
                 {"n_shared_alleles": 4, "id1": "a", "id2": "b"},
                 # fga, tpox*2
                 {"n_shared_alleles": 3, "id1": "a", "id2": "c"},
+                {"n_shared_alleles": 0, "id1": "a", "id2": "d"},
                 # csf1po, d13s317, fga, tpox*2
                 {"n_shared_alleles": 5, "id1": "b", "id2": "c"},
+                {"n_shared_alleles": 0, "id1": "b", "id2": "d"},
+                {"n_shared_alleles": 0, "id1": "c", "id2": "d"},
             ]
         )
 

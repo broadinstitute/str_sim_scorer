@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from typing import Tuple
+import warnings
+from itertools import combinations
+from typing import Iterable, Tuple
 
 import numpy as np
 import pandas as pd
@@ -43,7 +45,7 @@ def collect_alleles(
         .reset_index(drop=True)
     )
 
-    # keep using categories since this data frame and its derivations might be large
+    # use categories since this data frame and its derivations might be large
     alleles[["id", "locus", "allele"]] = alleles[["id", "locus", "allele"]].astype(
         "category"
     )
@@ -51,63 +53,87 @@ def collect_alleles(
     return alleles
 
 
-def count_shared_alleles(alleles: pd.DataFrame) -> pd.DataFrame:
+def count_overlaps(
+    df: pd.DataFrame,
+    pivot_index_cols: Iterable[str],
+    id_col_name: str,
+    overlap_col_name: str,
+) -> pd.DataFrame:
     """
-    For all pairs of IDs in the `alleles` data frame, count the number of shared alleles
-    at common loci.
+    Given a data frame with an ID column and some number of value columns, return a data
+    frame giving the count of matching values for all possible pairs of IDs.
 
-    :param alleles: a data frame of unique (ID, locus, allele) records
-    :return: a data frame counting the number of shared alleles at loci common to pairs
-    of IDs
+    :param df: a data frame with columns representing IDs and values to use for
+    counting overlaps
+    :param pivot_index_cols: name of columns containing values that jointly represent
+    a value to use for counting overlaps
+    :param id_col_name: name of column containing an ID
+    :param overlap_col_name: name of column to use for the overlap size in the output
+    :return: a data frame of IDs and counts of common values
     """
 
-    # pivot alleles table to indicate the presence of a locus+allele (the rows) in each
-    # profile (the columns)
-    alleles_loci = alleles.copy()
-    alleles_loci["present"] = 1
-    alleles_loci = alleles_loci.pivot(
-        values="present", index=["locus", "allele"], columns="id"
-    )
-    alleles_loci = alleles_loci.fillna(0).astype("int")
+    # save the ID column categories
+    id_cats = df[id_col_name].cat.categories
 
-    # save col names for later
-    ids = alleles_loci.columns.tolist()
+    # drop dups just in case
+    df.drop_duplicates(subset=[id_col_name, *pivot_index_cols], inplace=True)
 
-    # convert to sparse matrix (locus-allele by ID)
-    m = sparse.bsr_array(alleles_loci)
+    # create indicator before pivoting into a sparse array
+    df["present"] = True
 
-    # get symmetric matrix (ID by ID) of pairwise locus-allele intersection set sizes
-    x = m.transpose().dot(m)
+    # pivot into wide data frame indicating presence of possible values at all locations
+    with warnings.catch_warnings():
+        warnings.simplefilter(action="ignore", category=FutureWarning)
+        df = df.pivot(
+            values="present", index=pivot_index_cols, columns=id_col_name
+        ).notna()
+
+    # convert to sparse matrix (id_col_name by pivot_index_cols)
+    x = sparse.coo_array(df, dtype=np.ushort)
+
+    # get symmetric matrix (ID by ID) of pairwise intersection set sizes
+    x = x.transpose().dot(x)
 
     # we only need one of the triangulars to get every pair
     x = sparse.triu(x, k=1)
 
-    # use dictionary-of-keys representation of matrix
-    x = x.todok()
+    # populate data frame with values and their row+col indexes in the sparse matrix
+    x_df = pd.DataFrame({overlap_col_name: x.data})
+    x_df.set_index([x.row, x.col], inplace=True)
+    x_df.rename_axis(index=["r", "c"], inplace=True)
 
-    # convert matrix to long df (rc = row-col index of cell in matrix, n = cell's value)
-    x_df = pd.DataFrame(x.items(), columns=["rc", "n_shared_alleles"])
-    x_df.set_index("rc", inplace=True)  # start with unique rc value for index
-    x_df.index = pd.MultiIndex.from_tuples(x_df.index, names=("r", "c"))  # split index
+    # create empty data frame with all r/c combinations
+    base_df = pd.DataFrame(combinations(range(0, x.shape[0]), r=2), columns=["r", "c"])
+    base_df.set_index(["r", "c"], inplace=True)
 
-    # replace r-c values with actual IDs, use this single-column df of IDs
-    ids_df = pd.DataFrame(
-        {"id": pd.Categorical(ids, categories=alleles["id"].cat.categories)}
-    )
+    # fill data frame with the counts (or zeroes)
+    x_df = base_df.join(x_df, how="left", on=["r", "c"])
+    x_df[overlap_col_name].fillna(0, inplace=True)
+    x_df[overlap_col_name] = x_df[overlap_col_name].astype("uint16")
 
-    # join based on first ID
-    ids_df.index.name = "r"
-    x_df = x_df.join(ids_df, on="r")
+    # create mapping between IDs and r/c values
+    ids_df = pd.DataFrame({id_col_name: df.columns.tolist()})
 
-    # join based on second ID
-    ids_df.index.name = "c"
-    # because we used the upper triangular, id1 < id2
-    x_df = x_df.join(ids_df, on="c", lsuffix="1", rsuffix="2")
+    # join id1 values
+    ids_df.rename_axis(index="r", inplace=True)
+    x_df = x_df.join(ids_df, how="inner", on=["r"])
 
-    # no longer need r, c indexes
-    shared_alleles = x_df.reset_index(drop=True)
+    # join id2 values
+    ids_df.rename_axis(index="c", inplace=True)
+    x_df = x_df.join(ids_df, how="inner", on=["c"], lsuffix="1", rsuffix="2")
 
-    return shared_alleles
+    x_df.sort_index(inplace=True)
+
+    # restore ID column categories
+    id_col_names = [f"{id_col_name}1", f"{id_col_name}2"]
+
+    for c in id_col_names:
+        x_df[c] = x_df[c].astype("category")
+        x_df[c].cat.set_categories(id_cats, inplace=True)
+
+    x_df.reset_index(drop=True, inplace=True)
+
+    return x_df
 
 
 def count_common_markers(alleles: pd.DataFrame) -> pd.DataFrame:
