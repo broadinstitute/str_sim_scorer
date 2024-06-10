@@ -126,10 +126,9 @@ def count_overlaps(
 
     # restore ID column categories
     id_col_names = [f"{id_col_name}1", f"{id_col_name}2"]
-
-    for c in id_col_names:
-        x_df[c] = x_df[c].astype("category")
-        x_df[c].cat.set_categories(id_cats, inplace=True)
+    x_df[id_col_names] = x_df[id_col_names].astype(
+        pd.CategoricalDtype(categories=id_cats)
+    )
 
     x_df.reset_index(drop=True, inplace=True)
 

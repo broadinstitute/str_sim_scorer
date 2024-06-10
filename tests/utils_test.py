@@ -104,8 +104,6 @@ class TestCollectAlleles:
             check_dtype=False,
         )
 
-
-class TestCountSharedAlleles:
     def test_count_shared_alleles(self):
         alleles = pd.DataFrame(
             [
