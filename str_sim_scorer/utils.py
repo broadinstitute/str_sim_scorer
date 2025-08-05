@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import logging
 import warnings
-from itertools import combinations
-from typing import Iterable, Tuple
+from concurrent.futures import ThreadPoolExecutor
+from math import ceil
+from typing import List, Tuple
 
 import numpy as np
 import pandas as pd
@@ -10,7 +12,7 @@ from scipy import sparse
 
 
 def collect_alleles(
-    df: pd.DataFrame, id_col_name: str, locus_col_names: list[str]
+    df: pd.DataFrame, id_col_name: str, locus_col_names: List[str]
 ) -> pd.DataFrame:
     """
     Given a data frame and the column names containing ID and STR loci, return a long
@@ -53,204 +55,243 @@ def collect_alleles(
     return alleles
 
 
-def count_overlaps(
+def count_shared_alleles(
     df: pd.DataFrame,
-    pivot_index_cols: Iterable[str],
     id_col_name: str,
-    overlap_col_name: str,
-) -> pd.DataFrame:
+    locus_col_name: str,
+    allele_col_name: str,
+) -> Tuple[np.ndarray, List[str]]:
     """
-    Given a data frame with an ID column and some number of value columns, return a data
-    frame giving the count of matching values for all possible pairs of IDs.
+    Given a long data frame with a columns for ID (i.e. sample ID), STR locus name (e.g.
+    "tpox"), and count of a single allele (e.g. "11.1"), construct a symmetric numpy
+    array such that cells `(i, j)` and `(j, i)` are the number of shared allele counts
+    across all STR loci in samples `i` and `j`.
 
-    :param df: a data frame with columns representing IDs and values to use for
-    counting overlaps
-    :param pivot_index_cols: name of columns containing values that jointly represent
-    a value to use for counting overlaps
-    :param id_col_name: name of column containing an ID
-    :param overlap_col_name: name of column to use for the overlap size in the output
-    :return: a data frame of IDs and counts of common values
+    :param df: a data frame prepared by `collect_alleles`
+    :param id_col_name: name of column containing a sample ID
+    :param locus_col_name: name of column containing an STR locus name
+    :param allele_col_name: name of column containing an allele count
+    :return: a tuple of (1) a symmetrix matrix counting the common allele for pairs of
+    samples and (2) this matrix's row/column names (sample IDs)
     """
-
-    # save the ID column categories
-    id_cats = df[id_col_name].cat.categories
-
-    # drop dups just in case
-    df.drop_duplicates(subset=[id_col_name, *pivot_index_cols], inplace=True)
 
     # create indicator before pivoting into a sparse array
     df["present"] = True
 
-    # pivot into wide data frame indicating presence of possible values at all locations
+    # pivot into wide data frame indicating presence of each allele counts at each locus
     with warnings.catch_warnings():
         warnings.simplefilter(action="ignore", category=FutureWarning)
         df = df.pivot(
-            values="present", index=pivot_index_cols, columns=id_col_name
+            values="present",
+            index=[locus_col_name, allele_col_name],
+            columns=id_col_name,
         ).notna()
 
-    # convert to sparse matrix (id_col_name by pivot_index_cols)
-    x = sparse.coo_array(df, dtype=np.ushort)
+    # convert to sparse matrix (id_col_name by locus_allele_cols)
+    x = sparse.csc_array(df, dtype=np.uint16)
 
     # get symmetric matrix (ID by ID) of pairwise intersection set sizes
-    x = x.transpose().dot(x)
+    x = chunked_gram_matrix(x, max_chunk_size=500)
 
-    # we only need one of the triangulars to get every pair
-    x = sparse.triu(x, k=1)
-
-    # populate data frame with values and their row+col indexes in the sparse matrix
-    x_df = pd.DataFrame({overlap_col_name: x.data})
-    x_df.set_index([x.row, x.col], inplace=True)
-    x_df.rename_axis(index=["r", "c"], inplace=True)
-
-    # create empty data frame with all r/c combinations
-    base_df = pd.DataFrame(combinations(range(0, x.shape[0]), r=2), columns=["r", "c"])
-    base_df.set_index(["r", "c"], inplace=True)
-
-    # fill data frame with the counts (or zeroes)
-    x_df = base_df.join(x_df, how="left", on=["r", "c"])
-    x_df[overlap_col_name].fillna(0, inplace=True)
-    x_df[overlap_col_name] = x_df[overlap_col_name].astype("uint16")
-
-    # create mapping between IDs and r/c values
-    ids_df = pd.DataFrame({id_col_name: df.columns.tolist()})
-
-    # join id1 values
-    ids_df.rename_axis(index="r", inplace=True)
-    x_df = x_df.join(ids_df, how="inner", on=["r"])
-
-    # join id2 values
-    ids_df.rename_axis(index="c", inplace=True)
-    x_df = x_df.join(ids_df, how="inner", on=["c"], lsuffix="1", rsuffix="2")
-
-    x_df.sort_index(inplace=True)
-
-    # restore ID column categories
-    id_col_names = [f"{id_col_name}1", f"{id_col_name}2"]
-    x_df[id_col_names] = x_df[id_col_names].astype(
-        pd.CategoricalDtype(categories=id_cats)
-    )
-
-    x_df.reset_index(drop=True, inplace=True)
-
-    return x_df
+    return x, df.columns.tolist()
 
 
-def count_common_markers(alleles: pd.DataFrame) -> pd.DataFrame:
+def chunked_gram_matrix(x: sparse.csc_array, max_chunk_size: int) -> np.ndarray:
     """
-    For all pairs of IDs in the `alleles` data frame, sum the number of alleles observed
-    in both records, excluding loci that are observed in only one of them.
+    Calculate the gram matrix ((x^T)x) for a given matrix `x` in chunks.
 
-    :param alleles: a data frame of unique (ID, locus, allele) records
-    :return: a data frame counting the number of alleles at loci common to pairs of IDs
+    :param x: a numpy array
+    :param max_chunk_size: the maximum number of columns per chunk
+    :return: the gram matrix
     """
 
-    # count the number of alleles per locus for each profile
-    alleles_per_locus = (
-        alleles[["id", "locus"]]
-        .value_counts()
-        .to_frame(name="n_alleles")
-        .reset_index()
-        .pivot(values="n_alleles", index="id", columns="locus")
-    )
-    alleles_per_locus = alleles_per_locus.fillna(0).astype("int")
+    n_col = x.shape[1]  # pyright: ignore
+    n_chunks = 1 + n_col // max_chunk_size
+    chunk_size = n_col / n_chunks
+
+    y = np.zeros((n_col, n_col), dtype=np.uint16)
+
+    def compute_chunk(i: int) -> Tuple[int, int, np.ndarray]:
+        """
+        Compute the gram matrix of a subset of `x`.
+
+        :param i: the chunk index
+        :return: a tuple of the row indexes and dense numpy array for this chunk
+        """
+
+        logging.info(f"Calculating gram matrix (chunk {i + 1} of {n_chunks})")
+
+        i1 = ceil(i * chunk_size)
+        i2 = min(ceil((i + 1) * chunk_size), n_col)
+
+        chunk = x[:, i1:i2]  # pyright: ignore
+        result = chunk.T.dot(x).toarray()
+
+        return i1, i2, result
+
+    with ThreadPoolExecutor() as executor:
+        for i1, i2, result in executor.map(compute_chunk, range(n_chunks)):
+            y[i1:i2, :] = result
+
+    return y
+
+
+def count_common_loci(
+    df: pd.DataFrame,
+    id_col_name: str,
+    locus_col_name: str,
+) -> Tuple[np.ndarray, List[str]]:
+    """
+    Given a long data frame with a columns for ID (i.e. sample ID), STR locus name (e.g.
+    "tpox"), and count of a single allele (e.g. "11.1"), construct a symmetric numpy
+    array such that cells `(i, j)` and `(j, i)` are the total number of observed alleles
+    in samples `i` and `j` at STR loci observed in both samples.
+
+    :param df: a data frame prepared by `collect_alleles`
+    :param id_col_name: name of column containing a sample ID
+    :param locus_col_name: name of column containing an STR locus name
+    :return: a tuple of (1) a symmetrix matrix counting the number of alleles at common
+    loci for pairs of samples and (2) this matrix's row/column names (sample IDs)
+    """
+
+    # create indicator before pivoting into a sparse array
+    df["present"] = True
+
+    # pivot into wide data frame counting alleles observed at each locus
+    with warnings.catch_warnings():
+        warnings.simplefilter(action="ignore", category=FutureWarning)
+        loci = df.pivot_table(
+            values="present",
+            index=id_col_name,
+            columns=locus_col_name,
+            aggfunc=np.sum,  # pyright: ignore
+        )
 
     # save the row names for later
-    ids = alleles_per_locus.index.tolist()
+    ids = loci.index.tolist()
 
     # Minkowski addition gives us the pairwise sums of the rows
-    m = np.array(alleles_per_locus)
+    m = np.array(loci)
     x = (m[:, None] + m).reshape(-1, m.shape[1])
 
     # construct another matrix of the same shape, but this time use 0/1 to indicate
-    # which markers are present in both profiles for each pair
+    # which loci are present in both profiles for each pair
     m[m > 0] = 1
     xz = (m[:, None] * m).reshape(-1, m.shape[1])
 
-    # sum the number of alleles in each pair, but only at markers where both profiles
+    # sum the number of alleles in each pair, but only at loci where both profiles
     # had allele data
     nz_pair_combs = x * xz  # element-wise
-    nz_pair_sums = np.sum(nz_pair_combs, axis=1)
+    nz_pair_sums = np.sum(nz_pair_combs, axis=1).reshape((m.shape[0], m.shape[0]))
 
-    # collect the pairs of IDs for the `nz_pair_sums` array using the same
-    # method to ensure the labels match the data
-    ids_arr = np.array(ids, dtype=np.object_)
-    id_pairs = (ids_arr[:, None] + "|" + ids_arr).reshape(-1)
-
-    # convert to a long data frame and extract the two IDs
-    common_markers = pd.DataFrame(nz_pair_sums, columns=["n_common_markers"])
-    common_markers["ids"] = id_pairs
-    common_markers[["id1", "id2"]] = common_markers["ids"].str.split("|", expand=True)
-    common_markers = common_markers.drop(columns=["ids"])
-
-    # we only need pairs where id1 < id2 (like in `count_shared_alleles`)
-    common_markers = common_markers.loc[
-        common_markers["id1"].lt(common_markers["id2"])
-    ].reset_index(drop=True)
-
-    common_markers[["id1", "id2"]] = common_markers[["id1", "id2"]].astype(
-        pd.CategoricalDtype(categories=alleles["id"].cat.categories)
-    )
-
-    return common_markers
+    return nz_pair_sums, ids
 
 
 def compute_tanabe_scores(
-    shared_alleles: pd.DataFrame, common_markers: pd.DataFrame
-) -> pd.DataFrame:
+    shared_alleles: np.ndarray,
+    shared_alleles_names: List[str],
+    common_loci: np.ndarray,
+    common_loci_names: List[str],
+) -> Tuple[np.ndarray, List[str]]:
     """
     Compute the Tanabe score for pairs of IDs, given previously-calculated counts of
     shared alleles and common markers.
 
-    :param shared_alleles: a data frame counting the number of shared alleles at loci
-    common to pairs of IDs
-    :param common_markers: a data frame counting the number of alleles at loci common to
-    pairs of IDs
+    :param shared_alleles: an array from `count_shared_alleles`
+    :param shared_alleles_names: a list of row/col IDs for `shared_alleles`
+    :param common_loci: an array from `count_common_loci`
+    :param common_loci_names: a list of row/col IDs for `common_loci`
     :return: a data frame with Tanabe scores for pairs of IDs
     """
 
-    # use common_markers as a base data frame, join the shared alleles (when available)
-    tanabe_scores = common_markers.merge(shared_alleles, how="left", on=["id1", "id2"])
-
-    # if `n` is NA in row id1-id2, then we know we have that data elsewhere as id2-id1
-    tanabe_scores = tanabe_scores.dropna(subset="n_shared_alleles")
-
-    tanabe_scores["n_shared_alleles"] = tanabe_scores["n_shared_alleles"].astype("int")
-    tanabe_scores["tanabe"] = (
-        2 * tanabe_scores["n_shared_alleles"] / tanabe_scores["n_common_markers"]
+    np.testing.assert_array_equal(
+        shared_alleles_names,
+        common_loci_names,
+        err_msg="shared_alleles and common_loci row/col names do not match",
     )
 
-    return tanabe_scores
+    return (
+        np.divide(
+            2 * shared_alleles,
+            common_loci,
+            out=np.zeros_like(shared_alleles, dtype=np.float64),
+            where=common_loci != 0,
+            dtype=np.float64,
+        ),
+        shared_alleles_names,
+    )
 
 
-def reflect_tanabe_scores(tanabe_scores: pd.DataFrame) -> pd.DataFrame:
+def scores_array_to_df(
+    shared_alleles: np.ndarray,
+    shared_alleles_names: List[str],
+    common_loci: np.ndarray,
+    common_loci_names: List[str],
+    tanabe_scores: np.ndarray,
+    tanabe_scores_names: List[str],
+    symmetric: bool = False,
+) -> pd.DataFrame:
     """
-    Given a data frame of Tanabe scores for records like (id1, id2, score), append rows
-    like (id2, id1, score).
+    Convert a symmetric Tanabe score matrix into a long-form Pandas DataFrame.
 
-    :param tanabe_scores: a data frame with Tanabe scores for pairs of IDs
-    :return: a data frame of Tanabe scores with rows for both (id1, id2) and (id2, id1)
-    pairs
+    :param shared_alleles: an array from `count_shared_alleles`
+    :param shared_alleles_names: a list of row/col IDs for `shared_alleles`
+    :param common_loci: an array from `count_common_loci`
+    :param common_loci_names: a list of row/col IDs for `common_loci`
+    :param tanabe_scores: an array from `compute_tanabe_scores`
+    :param tanabe_scores_names: list of row/col IDs for `tanabe_scores
+    :param symmetric: if True, include both (id1, id2) and (id2, id1) rows
+    :return: a DataFrame with columns ['id1', 'id2', 'tanabe_score']
     """
 
-    tanabe_scores_reflect = tanabe_scores.copy()
-    tanabe_scores_reflect[["id1", "id2"]] = tanabe_scores_reflect[["id2", "id1"]]
+    if len({*shared_alleles.shape, *common_loci.shape, *tanabe_scores.shape}) > 1:
+        raise ValueError("Input matrices must be square and identical.")
 
-    return pd.concat([tanabe_scores, tanabe_scores_reflect], ignore_index=True)
+    np.testing.assert_array_equal(
+        shared_alleles_names,
+        common_loci_names,
+        err_msg="shared_alleles_names and common_loci_names do not match",
+    )
 
+    np.testing.assert_array_equal(
+        shared_alleles_names,
+        tanabe_scores_names,
+        err_msg="shared_alleles_names and tanabe_scores_names do not match",
+    )
 
-def scores_df_to_np(tanabe_scores: pd.DataFrame) -> Tuple[np.ndarray, list[str]]:
-    """
-    Convert the symmetric Tanabe scores data frame to a numpy array
+    np.testing.assert_array_equal(
+        common_loci_names,
+        tanabe_scores_names,
+        err_msg="common_loci_names and tanabe_scores_names do not match",
+    )
 
-    :param tanabe_scores: a data frame of Tanabe scores
-    :return: a symmetric numpy array and a list of IDs corresponding to the row and
-    column names
-    """
+    if len(tanabe_scores_names) != tanabe_scores.shape[0]:
+        raise ValueError("Length of names must match matrix dimensions.")
 
-    symm_df = tanabe_scores.set_index(["id1", "id2"])["tanabe"].unstack()
+    i_upper, j_upper = np.triu_indices_from(tanabe_scores, k=1)
+    id1 = pd.Categorical.from_codes(i_upper, categories=tanabe_scores_names)
+    id2 = pd.Categorical.from_codes(j_upper, categories=tanabe_scores_names)
 
-    arr = symm_df.values
-    arr = np.triu(arr) + np.triu(arr, 1).T
-    np.fill_diagonal(arr, 1)
+    df = pd.DataFrame(
+        {
+            "id1": id1,
+            "id2": id2,
+            "shared_alleles": shared_alleles[i_upper, j_upper],
+            "common_loci": common_loci[i_upper, j_upper],
+            "tanabe_score": tanabe_scores[i_upper, j_upper],
+        }
+    ).astype(
+        {
+            "shared_alleles": "uint8",
+            "common_loci": "uint8",
+            "tanabe_score": "float64",
+        }
+    )
 
-    return arr, symm_df.columns.tolist()
+    if symmetric:
+        df = pd.concat(
+            [df, df.rename(columns={"id1": "id2", "id2": "id1"})[::-1]],
+            ignore_index=True,
+        )
+
+    return df.reset_index(drop=True)  # pyright: ignore

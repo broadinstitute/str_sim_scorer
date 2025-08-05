@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Literal, Tuple
+from typing import Dict, List, Literal, Union
 
 import numpy as np
 import pandas as pd
@@ -8,19 +8,18 @@ import pandas as pd
 from str_sim_scorer.utils import (
     collect_alleles,
     compute_tanabe_scores,
-    count_common_markers,
-    count_overlaps,
-    reflect_tanabe_scores,
-    scores_df_to_np,
+    count_common_loci,
+    count_shared_alleles,
+    scores_array_to_df,
 )
 
 
 def compare(
     df: pd.DataFrame,
     id_col_name: str,
-    locus_col_names: list[str],
+    locus_col_names: List[str],
     output: Literal["df", "symmetric_df", "array"],
-) -> pd.DataFrame | Tuple[np.ndarray, list[str]]:
+) -> Union[Dict[str, Union[np.ndarray, List[str]]], pd.DataFrame]:
     """
     Given a data frame containing STR profile data and column name information, compute
     the Tanabe score ("non-empty markers" mode) for all pairs of records.
@@ -37,38 +36,48 @@ def compare(
     alleles = collect_alleles(df, id_col_name, locus_col_names)
 
     # count alleles shared by pairs of IDs
-    shared_alleles = count_overlaps(
-        alleles,
-        pivot_index_cols=["locus", "allele"],
-        id_col_name="id",
-        overlap_col_name="n_shared_alleles",
+    shared_alleles, shared_alleles_names = count_shared_alleles(
+        df=alleles, id_col_name="id", locus_col_name="locus", allele_col_name="allele"
     )
 
     # sum markers at common loci for all pairs of IDs
-    common_markers = count_common_markers(alleles)
+    common_loci, common_loci_names = count_common_loci(
+        df=alleles, id_col_name="id", locus_col_name="locus"
+    )
 
     # compute the Tanabe score (non-empty markers ode)
-    tanabe_scores = compute_tanabe_scores(shared_alleles, common_markers)
-
-    if output != "df":
-        # duplicate rows for (id1, id2) scores as (id2, id1)
-        tanabe_scores = reflect_tanabe_scores(tanabe_scores)
+    tanabe_scores, tanabe_scores_names = compute_tanabe_scores(
+        shared_alleles, shared_alleles_names, common_loci, common_loci_names
+    )
 
     if output == "array":
-        # return as a symmetric array along with its row/column names (the IDs)
-        return scores_df_to_np(tanabe_scores)
+        # return a dict of symmetric arrays along with row/column names (the IDs)
+        return {
+            "shared_alleles": shared_alleles,
+            "common_loci": common_loci,
+            "tanabe_scores": tanabe_scores,
+            "names": tanabe_scores_names,
+        }
 
-    # use original id column name format and reorder columns
-    tanabe_scores = tanabe_scores.rename(
-        columns={"id1": f"{id_col_name}1", "id2": f"{id_col_name}2"}
-    )[
-        [
-            f"{id_col_name}1",
-            f"{id_col_name}2",
-            "n_shared_alleles",
-            "n_common_markers",
-            "tanabe",
-        ]
-    ]
+    elif output == "df":
+        # return long data frame of just one triangular of the matrix
+        return scores_array_to_df(
+            shared_alleles,
+            shared_alleles_names,
+            common_loci,
+            common_loci_names,
+            tanabe_scores,
+            tanabe_scores_names,
+        )
 
-    return tanabe_scores
+    elif output == "symmetric_df":
+        # duplicate rows for (id1, id2) scores as (id2, id1)
+        return scores_array_to_df(
+            shared_alleles,
+            shared_alleles_names,
+            common_loci,
+            common_loci_names,
+            tanabe_scores,
+            tanabe_scores_names,
+            symmetric=True,
+        )

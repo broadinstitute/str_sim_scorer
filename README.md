@@ -90,30 +90,30 @@ tanabe_scores = str_sim_scorer.compare(
 Using `output="df"` returns a data frame for distinct pairs of IDs:
 ```
 >>> print(tanabe_scores)
-       id1      id2  n_shared_alleles  n_common_markers    tanabe
-0  sample1  sample2                 6                46  0.260870
-1  sample1  sample3                 2                35  0.114286
-2  sample2  sample3                 5                35  0.285714
+       id1      id2    shared_alleles       common_loci tanabe_score
+0  sample1  sample2                 6                46     0.260870
+1  sample1  sample3                 2                35     0.114286
+2  sample2  sample3                 5                35     0.285714
 ```
 
 Using `output="symmetric_df"` returns the same data frame with (id1, id2) rows repeated as (id2, id1):
 ```
 >>> print(tanabe_scores)
-       id1      id2  n_shared_alleles  n_common_markers    tanabe
-0  sample1  sample2                 6                46  0.260870
-1  sample1  sample3                 2                35  0.114286
-2  sample2  sample3                 5                35  0.285714
-3  sample2  sample1                 6                46  0.260870
-4  sample3  sample1                 2                35  0.114286
-5  sample3  sample2                 5                35  0.285714
+       id1      id2    shared_alleles       common_loci tanabe_score
+0  sample1  sample2                 6                46     0.260870
+1  sample1  sample3                 2                35     0.114286
+2  sample2  sample3                 5                35     0.285714
+3  sample2  sample1                 6                46     0.260870
+4  sample3  sample1                 2                35     0.114286
+5  sample3  sample2                 5                35     0.285714
 ```
 
-Finally, `output="array"` returns a tuple: a symmetric numpy array of just the similarity scores and a list of row/col labels:
+Finally, `output="array"` returns a dictionary of a symmetric numpy arrays for `shared_alleles`, `common_loci`, and `tanabe_score`, along with their row/column `names`:
 ```
->>> print(tanabe_scores)
-(array([[1.        , 0.26086957, 0.11428571],
+>>> print(tanabe_scores["tanabe_scores"])
+array([[1.        , 0.26086957, 0.11428571],
        [0.26086957, 1.        , 0.28571429],
-       [0.11428571, 0.28571429, 1.        ]]), ['sample1', 'sample2', 'sample3'])
+       [0.11428571, 0.28571429, 1.        ]])
 ```
 
 This package computes the number of shared alleles and common markers largely through matrix algebra, so it is fast enough to be run on thousands of records (millions of pairs). 
@@ -127,7 +127,7 @@ This package computes the number of shared alleles and common markers largely th
    - [Poetry](https://python-poetry.org/)
    - [pre-commit](https://pre-commit.com/)
  
-3. Install the required Python version (3.9.18):
+3. Install the required Python version (>=3.9):
 	```bash
 	pyenv install "$(cat .python-version)"
 	```
@@ -143,9 +143,7 @@ This package computes the number of shared alleles and common markers largely th
 	poetry install
 	```
 
-Run `pre-commit run --all-files` to automatically format your code with [Ruff](https://docs.astral.sh/ruff/) and check static types with [Pyright](https://microsoft.github.io/pyright).
-
-Whenever possible, function/method arguments and return values should be validated with Pydantic/Pandera.
+Run `poetry run pyright` to check static types with [Pyright](https://microsoft.github.io/pyright).
 
 ### Testing
 

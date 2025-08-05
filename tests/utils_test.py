@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from str_sim_scorer.utils import (
     collect_alleles,
-    count_common_markers,
-    count_overlaps,
-    reflect_tanabe_scores,
+    compute_tanabe_scores,
+    count_common_loci,
+    count_shared_alleles,
+    scores_array_to_df,
 )
 
 
@@ -94,16 +96,12 @@ class TestCollectAlleles:
                 {"id": "b", "locus": "d21s11", "allele": "31.2"},
                 {"id": "b", "locus": "penta_d", "allele": "9"},
             ]
-        )
+        ).astype("category")
 
-        pd.testing.assert_frame_equal(
-            observed,
-            expected,
-            check_names=False,
-            check_categorical=False,
-            check_dtype=False,
-        )
+        pd.testing.assert_frame_equal(observed, expected)
 
+
+class TestCountSharedAlleles:
     def test_count_shared_alleles(self):
         alleles = pd.DataFrame(
             [
@@ -139,38 +137,29 @@ class TestCollectAlleles:
             dtype="category",
         )
 
-        observed = count_overlaps(
+        observed, observed_names = count_shared_alleles(
             alleles,
-            pivot_index_cols=["locus", "allele"],
+            locus_col_name="locus",
+            allele_col_name="allele",
             id_col_name="id",
-            overlap_col_name="n_shared_alleles",
         )
 
-        expected = pd.DataFrame(
+        expected = np.array(
             [
-                # csf1po, fga, tpox*2
-                {"n_shared_alleles": 4, "id1": "a", "id2": "b"},
-                # fga, tpox*2
-                {"n_shared_alleles": 3, "id1": "a", "id2": "c"},
-                {"n_shared_alleles": 0, "id1": "a", "id2": "d"},
-                # csf1po, d13s317, fga, tpox*2
-                {"n_shared_alleles": 5, "id1": "b", "id2": "c"},
-                {"n_shared_alleles": 0, "id1": "b", "id2": "d"},
-                {"n_shared_alleles": 0, "id1": "c", "id2": "d"},
-            ]
+                [6, 4, 3, 0],
+                [4, 7, 5, 0],
+                [3, 5, 7, 0],
+                [0, 0, 0, 1],
+            ],
+            dtype=np.uint16,
         )
 
-        pd.testing.assert_frame_equal(
-            observed,
-            expected,
-            check_names=False,
-            check_categorical=False,
-            check_dtype=False,
-        )
+        np.testing.assert_array_equal(observed, expected)
+        np.testing.assert_array_equal(observed_names, ["a", "b", "c", "d"])
 
 
-class TestCountCommonMarkers:
-    def test_count_common_markers(self):
+class TestCountCommonLoci:
+    def test_count_common_loci(self):
         alleles = pd.DataFrame(
             [
                 # partial overlaps
@@ -205,114 +194,379 @@ class TestCountCommonMarkers:
             dtype="category",
         )
 
-        observed = count_common_markers(alleles)
+        observed, observed_names = count_common_loci(
+            alleles,
+            locus_col_name="locus",
+            id_col_name="id",
+        )
+
+        expected = np.array(
+            [
+                [12, 12, 11, 0],
+                [12, 14, 13, 0],
+                [11, 13, 14, 0],
+                [0, 0, 0, 2],
+            ],
+            dtype=np.uint16,
+        )
+
+        np.testing.assert_array_equal(observed, expected)
+        np.testing.assert_array_equal(observed_names, ["a", "b", "c", "d"])
+
+
+class TestTanabeScore:
+    def test_compute_tanabe_score(self):
+        alleles = pd.DataFrame(
+            [
+                # partial overlaps
+                {"id": "a", "locus": "csf1po", "allele": "11"},
+                {"id": "a", "locus": "csf1po", "allele": "12"},
+                {"id": "b", "locus": "csf1po", "allele": "12"},
+                {"id": "b", "locus": "csf1po", "allele": "9"},
+                {"id": "c", "locus": "csf1po", "allele": "9"},
+                # overlap, but no allele for "a"
+                {"id": "b", "locus": "d13s317", "allele": "7.1"},
+                {"id": "c", "locus": "d13s317", "allele": "7.1"},
+                # perfect overlap
+                {"id": "a", "locus": "fga", "allele": "8"},
+                {"id": "b", "locus": "fga", "allele": "8"},
+                {"id": "c", "locus": "fga", "allele": "8"},
+                # singular observation
+                {"id": "c", "locus": "penta_d", "allele": "12"},
+                # no overlap
+                {"id": "a", "locus": "penta_e", "allele": "5"},
+                {"id": "b", "locus": "penta_e", "allele": "5.1"},
+                {"id": "c", "locus": "penta_e", "allele": "5.2"},
+                # perfect multi-allelic overlap
+                {"id": "a", "locus": "tpox", "allele": "10"},
+                {"id": "a", "locus": "tpox", "allele": "12"},
+                {"id": "b", "locus": "tpox", "allele": "10"},
+                {"id": "b", "locus": "tpox", "allele": "12"},
+                {"id": "c", "locus": "tpox", "allele": "10"},
+                {"id": "c", "locus": "tpox", "allele": "12"},
+                # profile sharing no alleles with others
+                {"id": "d", "locus": "d7s820", "allele": "15"},
+            ],
+            dtype="category",
+        )
+
+        shared_alleles, shared_alleles_names = count_shared_alleles(
+            alleles,
+            locus_col_name="locus",
+            allele_col_name="allele",
+            id_col_name="id",
+        )
+
+        common_loci, common_loci_names = count_common_loci(
+            alleles,
+            locus_col_name="locus",
+            id_col_name="id",
+        )
+
+        observed, observed_names = compute_tanabe_scores(
+            shared_alleles, shared_alleles_names, common_loci, common_loci_names
+        )
+
+        expected = np.array(
+            [
+                [1, 8 / 12, 6 / 11, 0],
+                [8 / 12, 1, 10 / 13, 0],
+                [6 / 11, 10 / 13, 1, 0],
+                [0, 0, 0, 1],
+            ],
+            dtype=np.float64,
+        )
+
+        np.testing.assert_array_equal(observed, expected)
+        np.testing.assert_array_equal(observed_names, ["a", "b", "c", "d"])
+
+
+class TestScoresToDataFrame:
+    def test_scores_array_to_df(self):
+        alleles = pd.DataFrame(
+            [
+                # partial overlaps
+                {"id": "a", "locus": "csf1po", "allele": "11"},
+                {"id": "a", "locus": "csf1po", "allele": "12"},
+                {"id": "b", "locus": "csf1po", "allele": "12"},
+                {"id": "b", "locus": "csf1po", "allele": "9"},
+                {"id": "c", "locus": "csf1po", "allele": "9"},
+                # overlap, but no allele for "a"
+                {"id": "b", "locus": "d13s317", "allele": "7.1"},
+                {"id": "c", "locus": "d13s317", "allele": "7.1"},
+                # perfect overlap
+                {"id": "a", "locus": "fga", "allele": "8"},
+                {"id": "b", "locus": "fga", "allele": "8"},
+                {"id": "c", "locus": "fga", "allele": "8"},
+                # singular observation
+                {"id": "c", "locus": "penta_d", "allele": "12"},
+                # no overlap
+                {"id": "a", "locus": "penta_e", "allele": "5"},
+                {"id": "b", "locus": "penta_e", "allele": "5.1"},
+                {"id": "c", "locus": "penta_e", "allele": "5.2"},
+                # perfect multi-allelic overlap
+                {"id": "a", "locus": "tpox", "allele": "10"},
+                {"id": "a", "locus": "tpox", "allele": "12"},
+                {"id": "b", "locus": "tpox", "allele": "10"},
+                {"id": "b", "locus": "tpox", "allele": "12"},
+                {"id": "c", "locus": "tpox", "allele": "10"},
+                {"id": "c", "locus": "tpox", "allele": "12"},
+                # profile sharing no alleles with others
+                {"id": "d", "locus": "d7s820", "allele": "15"},
+            ],
+            dtype="category",
+        )
+
+        shared_alleles, shared_alleles_names = count_shared_alleles(
+            alleles,
+            locus_col_name="locus",
+            allele_col_name="allele",
+            id_col_name="id",
+        )
+
+        common_loci, common_loci_names = count_common_loci(
+            alleles,
+            locus_col_name="locus",
+            id_col_name="id",
+        )
+
+        tanabe_scores, tanabe_scores_names = compute_tanabe_scores(
+            shared_alleles, shared_alleles_names, common_loci, common_loci_names
+        )
+
+        observed = scores_array_to_df(
+            shared_alleles,
+            shared_alleles_names,
+            common_loci,
+            common_loci_names,
+            tanabe_scores,
+            tanabe_scores_names,
+        )
 
         expected = pd.DataFrame(
-            [
-                # csf1po*4, fga*2, penta_e*2, tpox*4
-                {"n_common_markers": 12, "id1": "a", "id2": "b"},
-                # csf1po*3, fga*2, penta_e*2, tpox*4
-                {"n_common_markers": 11, "id1": "a", "id2": "c"},
-                # (none)
-                {"n_common_markers": 0, "id1": "a", "id2": "d"},
-                # csf1po*3, d13s317*2, fga*2, penta_e*2, tpox*4
-                {"n_common_markers": 13, "id1": "b", "id2": "c"},
-                # (none)
-                {"n_common_markers": 0, "id1": "b", "id2": "d"},
-                {"n_common_markers": 0, "id1": "c", "id2": "d"},
-            ]
-        )
-
-        pd.testing.assert_frame_equal(
-            observed,
-            expected,
-            check_names=False,
-            check_categorical=False,
-            check_dtype=False,
-        )
-
-
-class TestReflectTanabeScores:
-    def test_reflect_tanabe_scores(self):
-        tanabe_scores = pd.DataFrame(
             [
                 {
                     "id1": "a",
                     "id2": "b",
-                    "n_shared_alleles": 1,
-                    "n_common_markers": 8,
-                    "tanabe": 0.25,
+                    "shared_alleles": 4,
+                    "common_loci": 12,
+                    "tanabe_score": 8 / 12,
                 },
                 {
                     "id1": "a",
                     "id2": "c",
-                    "n_shared_alleles": 0,
-                    "n_common_markers": 8,
-                    "tanabe": 0,
+                    "shared_alleles": 3,
+                    "common_loci": 11,
+                    "tanabe_score": 6 / 11,
+                },
+                {
+                    "id1": "a",
+                    "id2": "d",
+                    "shared_alleles": 0,
+                    "common_loci": 0,
+                    "tanabe_score": 0,
                 },
                 {
                     "id1": "b",
                     "id2": "c",
-                    "n_shared_alleles": 6,
-                    "n_common_markers": 10,
-                    "tanabe": 0.6,
+                    "shared_alleles": 5,
+                    "common_loci": 13,
+                    "tanabe_score": 10 / 13,
+                },
+                {
+                    "id1": "b",
+                    "id2": "d",
+                    "shared_alleles": 0,
+                    "common_loci": 0,
+                    "tanabe_score": 0,
+                },
+                {
+                    "id1": "c",
+                    "id2": "d",
+                    "shared_alleles": 0,
+                    "common_loci": 0,
+                    "tanabe_score": 0,
                 },
             ]
+        ).astype(
+            {
+                "shared_alleles": "uint8",
+                "common_loci": "uint8",
+                "tanabe_score": "float64",
+            }
         )
 
-        observed = reflect_tanabe_scores(tanabe_scores)
+        expected["id1"] = pd.Categorical(
+            expected["id1"], categories=["a", "b", "c", "d"]
+        )
+        expected["id2"] = pd.Categorical(
+            expected["id2"], categories=["a", "b", "c", "d"]
+        )
+
+        pd.testing.assert_frame_equal(observed, expected)
+
+    def test_scores_array_to_df_symmetric(self):
+        alleles = pd.DataFrame(
+            [
+                # partial overlaps
+                {"id": "a", "locus": "csf1po", "allele": "11"},
+                {"id": "a", "locus": "csf1po", "allele": "12"},
+                {"id": "b", "locus": "csf1po", "allele": "12"},
+                {"id": "b", "locus": "csf1po", "allele": "9"},
+                {"id": "c", "locus": "csf1po", "allele": "9"},
+                # overlap, but no allele for "a"
+                {"id": "b", "locus": "d13s317", "allele": "7.1"},
+                {"id": "c", "locus": "d13s317", "allele": "7.1"},
+                # perfect overlap
+                {"id": "a", "locus": "fga", "allele": "8"},
+                {"id": "b", "locus": "fga", "allele": "8"},
+                {"id": "c", "locus": "fga", "allele": "8"},
+                # singular observation
+                {"id": "c", "locus": "penta_d", "allele": "12"},
+                # no overlap
+                {"id": "a", "locus": "penta_e", "allele": "5"},
+                {"id": "b", "locus": "penta_e", "allele": "5.1"},
+                {"id": "c", "locus": "penta_e", "allele": "5.2"},
+                # perfect multi-allelic overlap
+                {"id": "a", "locus": "tpox", "allele": "10"},
+                {"id": "a", "locus": "tpox", "allele": "12"},
+                {"id": "b", "locus": "tpox", "allele": "10"},
+                {"id": "b", "locus": "tpox", "allele": "12"},
+                {"id": "c", "locus": "tpox", "allele": "10"},
+                {"id": "c", "locus": "tpox", "allele": "12"},
+                # profile sharing no alleles with others
+                {"id": "d", "locus": "d7s820", "allele": "15"},
+            ],
+            dtype="category",
+        )
+
+        shared_alleles, shared_alleles_names = count_shared_alleles(
+            alleles,
+            locus_col_name="locus",
+            allele_col_name="allele",
+            id_col_name="id",
+        )
+
+        common_loci, common_loci_names = count_common_loci(
+            alleles,
+            locus_col_name="locus",
+            id_col_name="id",
+        )
+
+        tanabe_scores, tanabe_scores_names = compute_tanabe_scores(
+            shared_alleles, shared_alleles_names, common_loci, common_loci_names
+        )
+
+        observed = scores_array_to_df(
+            shared_alleles,
+            shared_alleles_names,
+            common_loci,
+            common_loci_names,
+            tanabe_scores,
+            tanabe_scores_names,
+            symmetric=True,
+        )
 
         expected = pd.DataFrame(
             [
                 {
                     "id1": "a",
                     "id2": "b",
-                    "n_shared_alleles": 1,
-                    "n_common_markers": 8,
-                    "tanabe": 0.25,
+                    "shared_alleles": 4,
+                    "common_loci": 12,
+                    "tanabe_score": 8 / 12,
                 },
                 {
                     "id1": "a",
                     "id2": "c",
-                    "n_shared_alleles": 0,
-                    "n_common_markers": 8,
-                    "tanabe": 0,
+                    "shared_alleles": 3,
+                    "common_loci": 11,
+                    "tanabe_score": 6 / 11,
+                },
+                {
+                    "id1": "a",
+                    "id2": "d",
+                    "shared_alleles": 0,
+                    "common_loci": 0,
+                    "tanabe_score": 0,
                 },
                 {
                     "id1": "b",
                     "id2": "c",
-                    "n_shared_alleles": 6,
-                    "n_common_markers": 10,
-                    "tanabe": 0.6,
+                    "shared_alleles": 5,
+                    "common_loci": 13,
+                    "tanabe_score": 10 / 13,
                 },
                 {
                     "id1": "b",
+                    "id2": "d",
+                    "shared_alleles": 0,
+                    "common_loci": 0,
+                    "tanabe_score": 0,
+                },
+                {
+                    "id1": "c",
+                    "id2": "d",
+                    "shared_alleles": 0,
+                    "common_loci": 0,
+                    "tanabe_score": 0,
+                },
+                {
+                    "id1": "d",
+                    "id2": "c",
+                    "shared_alleles": 0,
+                    "common_loci": 0,
+                    "tanabe_score": 0,
+                },
+                {
+                    "id1": "d",
+                    "id2": "b",
+                    "shared_alleles": 0,
+                    "common_loci": 0,
+                    "tanabe_score": 0,
+                },
+                {
+                    "id1": "c",
+                    "id2": "b",
+                    "shared_alleles": 5,
+                    "common_loci": 13,
+                    "tanabe_score": 10 / 13,
+                },
+                {
+                    "id1": "d",
                     "id2": "a",
-                    "n_shared_alleles": 1,
-                    "n_common_markers": 8,
-                    "tanabe": 0.25,
+                    "shared_alleles": 0,
+                    "common_loci": 0,
+                    "tanabe_score": 0,
                 },
                 {
                     "id1": "c",
                     "id2": "a",
-                    "n_shared_alleles": 0,
-                    "n_common_markers": 8,
-                    "tanabe": 0,
+                    "shared_alleles": 3,
+                    "common_loci": 11,
+                    "tanabe_score": 6 / 11,
                 },
                 {
-                    "id1": "c",
-                    "id2": "b",
-                    "n_shared_alleles": 6,
-                    "n_common_markers": 10,
-                    "tanabe": 0.6,
+                    "id1": "b",
+                    "id2": "a",
+                    "shared_alleles": 4,
+                    "common_loci": 12,
+                    "tanabe_score": 8 / 12,
                 },
             ]
+        ).astype(
+            {
+                "shared_alleles": "uint8",
+                "common_loci": "uint8",
+                "tanabe_score": "float64",
+            }
         )
 
-        pd.testing.assert_frame_equal(
-            observed,
-            expected,
-            check_names=False,
-            check_categorical=False,
-            check_dtype=False,
+        expected["id1"] = pd.Categorical(
+            expected["id1"], categories=["a", "b", "c", "d"]
         )
+        expected["id2"] = pd.Categorical(
+            expected["id2"], categories=["a", "b", "c", "d"]
+        )
+
+        pd.testing.assert_frame_equal(observed, expected)
