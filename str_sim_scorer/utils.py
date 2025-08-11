@@ -4,7 +4,7 @@ import logging
 import warnings
 from concurrent.futures import ThreadPoolExecutor
 from math import ceil
-from typing import List, Optional, Tuple
+from typing import List, Tuple
 
 import numpy as np
 import pandas as pd
@@ -122,7 +122,7 @@ def chunked_gram_matrix(x: sparse.csc_array, max_chunk_size: int) -> np.ndarray:
     """
 
     n_col = x.shape[1]  # pyright: ignore
-    n_chunks = 1 + n_col // max_chunk_size
+    n_chunks = ceil(n_col / max_chunk_size)
     chunk_size = n_col / n_chunks
 
     y = np.zeros((n_col, n_col), dtype=np.uint16)
@@ -141,7 +141,7 @@ def chunked_gram_matrix(x: sparse.csc_array, max_chunk_size: int) -> np.ndarray:
         i2 = min(ceil((i + 1) * chunk_size), n_col)
 
         chunk = x[:, i1:i2]  # pyright: ignore
-        result = chunk.T.dot(x).toarray()
+        result = chunk.T.dot(x).toarray().astype(np.uint16)
 
         return i1, i2, result
 
