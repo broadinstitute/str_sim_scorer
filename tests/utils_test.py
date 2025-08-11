@@ -7,7 +7,7 @@ from str_sim_scorer.utils import (
     collect_alleles,
     compute_tanabe_scores,
     count_common_loci,
-    count_shared_alleles,
+    count_matching_alleles,
     scores_array_to_df,
 )
 
@@ -60,7 +60,7 @@ class TestCollectAlleles:
 
         observed = collect_alleles(
             df,
-            id_col_name="id",
+            sample_id_col_name="id",
             locus_col_names=[
                 "csf1po",
                 "d13s317",
@@ -102,7 +102,7 @@ class TestCollectAlleles:
 
 
 class TestCountSharedAlleles:
-    def test_count_shared_alleles(self):
+    def test_count_matching_alleles(self):
         alleles = pd.DataFrame(
             [
                 # partial overlaps
@@ -137,11 +137,11 @@ class TestCountSharedAlleles:
             dtype="category",
         )
 
-        observed, observed_names = count_shared_alleles(
+        observed = count_matching_alleles(
             alleles,
+            sample_id_col_name="id",
             locus_col_name="locus",
             allele_col_name="allele",
-            id_col_name="id",
         )
 
         expected = np.array(
@@ -155,7 +155,6 @@ class TestCountSharedAlleles:
         )
 
         np.testing.assert_array_equal(observed, expected)
-        np.testing.assert_array_equal(observed_names, ["a", "b", "c", "d"])
 
 
 class TestCountCommonLoci:
@@ -194,13 +193,23 @@ class TestCountCommonLoci:
             dtype="category",
         )
 
-        observed, observed_names = count_common_loci(
+        common_loci, total_common_alleles = count_common_loci(
             alleles,
+            sample_id_col_name="id",
             locus_col_name="locus",
-            id_col_name="id",
         )
 
-        expected = np.array(
+        expected_common_loci = np.array(
+            [
+                [4, 4, 4, 0],
+                [4, 5, 5, 0],
+                [4, 5, 6, 0],
+                [0, 0, 0, 1],
+            ],
+            dtype=np.uint16,
+        )
+
+        expected_total_common_alleles = np.array(
             [
                 [12, 12, 11, 0],
                 [12, 14, 13, 0],
@@ -210,8 +219,10 @@ class TestCountCommonLoci:
             dtype=np.uint16,
         )
 
-        np.testing.assert_array_equal(observed, expected)
-        np.testing.assert_array_equal(observed_names, ["a", "b", "c", "d"])
+        np.testing.assert_array_equal(common_loci, expected_common_loci)
+        np.testing.assert_array_equal(
+            total_common_alleles, expected_total_common_alleles
+        )
 
 
 class TestTanabeScore:
@@ -250,22 +261,20 @@ class TestTanabeScore:
             dtype="category",
         )
 
-        shared_alleles, shared_alleles_names = count_shared_alleles(
+        matching_alleles = count_matching_alleles(
             alleles,
+            sample_id_col_name="id",
             locus_col_name="locus",
             allele_col_name="allele",
-            id_col_name="id",
         )
 
-        common_loci, common_loci_names = count_common_loci(
+        common_loci, total_common_alleles = count_common_loci(
             alleles,
+            sample_id_col_name="id",
             locus_col_name="locus",
-            id_col_name="id",
         )
 
-        observed, observed_names = compute_tanabe_scores(
-            shared_alleles, shared_alleles_names, common_loci, common_loci_names
-        )
+        observed = compute_tanabe_scores(matching_alleles, total_common_alleles)
 
         expected = np.array(
             [
@@ -278,7 +287,6 @@ class TestTanabeScore:
         )
 
         np.testing.assert_array_equal(observed, expected)
-        np.testing.assert_array_equal(observed_names, ["a", "b", "c", "d"])
 
 
 class TestScoresToDataFrame:
@@ -317,30 +325,29 @@ class TestScoresToDataFrame:
             dtype="category",
         )
 
-        shared_alleles, shared_alleles_names = count_shared_alleles(
+        sample_ids = ["a", "b", "c", "d"]
+
+        matching_alleles = count_matching_alleles(
             alleles,
+            sample_id_col_name="id",
             locus_col_name="locus",
             allele_col_name="allele",
-            id_col_name="id",
         )
 
-        common_loci, common_loci_names = count_common_loci(
+        common_loci, total_common_alleles = count_common_loci(
             alleles,
+            sample_id_col_name="id",
             locus_col_name="locus",
-            id_col_name="id",
         )
 
-        tanabe_scores, tanabe_scores_names = compute_tanabe_scores(
-            shared_alleles, shared_alleles_names, common_loci, common_loci_names
-        )
+        tanabe_scores = compute_tanabe_scores(matching_alleles, total_common_alleles)
 
         observed = scores_array_to_df(
-            shared_alleles,
-            shared_alleles_names,
+            sample_ids,
+            matching_alleles,
             common_loci,
-            common_loci_names,
+            total_common_alleles,
             tanabe_scores,
-            tanabe_scores_names,
         )
 
         expected = pd.DataFrame(
@@ -348,50 +355,57 @@ class TestScoresToDataFrame:
                 {
                     "id1": "a",
                     "id2": "b",
-                    "shared_alleles": 4,
-                    "common_loci": 12,
+                    "n_common_loci": 4,
+                    "n_matching_alleles": 4,
+                    "n_total_alleles": 12,
                     "tanabe_score": 8 / 12,
                 },
                 {
                     "id1": "a",
                     "id2": "c",
-                    "shared_alleles": 3,
-                    "common_loci": 11,
+                    "n_common_loci": 4,
+                    "n_matching_alleles": 3,
+                    "n_total_alleles": 11,
                     "tanabe_score": 6 / 11,
                 },
                 {
                     "id1": "a",
                     "id2": "d",
-                    "shared_alleles": 0,
-                    "common_loci": 0,
+                    "n_common_loci": 0,
+                    "n_matching_alleles": 0,
+                    "n_total_alleles": 0,
                     "tanabe_score": 0,
                 },
                 {
                     "id1": "b",
                     "id2": "c",
-                    "shared_alleles": 5,
-                    "common_loci": 13,
+                    "n_common_loci": 5,
+                    "n_matching_alleles": 5,
+                    "n_total_alleles": 13,
                     "tanabe_score": 10 / 13,
                 },
                 {
                     "id1": "b",
                     "id2": "d",
-                    "shared_alleles": 0,
-                    "common_loci": 0,
+                    "n_common_loci": 0,
+                    "n_matching_alleles": 0,
+                    "n_total_alleles": 0,
                     "tanabe_score": 0,
                 },
                 {
                     "id1": "c",
                     "id2": "d",
-                    "shared_alleles": 0,
-                    "common_loci": 0,
+                    "n_common_loci": 0,
+                    "n_matching_alleles": 0,
+                    "n_total_alleles": 0,
                     "tanabe_score": 0,
                 },
             ]
         ).astype(
             {
-                "shared_alleles": "uint8",
-                "common_loci": "uint8",
+                "n_common_loci": "uint8",
+                "n_matching_alleles": "uint8",
+                "n_total_alleles": "uint8",
                 "tanabe_score": "float64",
             }
         )
@@ -440,30 +454,29 @@ class TestScoresToDataFrame:
             dtype="category",
         )
 
-        shared_alleles, shared_alleles_names = count_shared_alleles(
+        sample_ids = ["a", "b", "c", "d"]
+
+        matching_alleles = count_matching_alleles(
             alleles,
+            sample_id_col_name="id",
             locus_col_name="locus",
             allele_col_name="allele",
-            id_col_name="id",
         )
 
-        common_loci, common_loci_names = count_common_loci(
+        common_loci, total_common_alleles = count_common_loci(
             alleles,
+            sample_id_col_name="id",
             locus_col_name="locus",
-            id_col_name="id",
         )
 
-        tanabe_scores, tanabe_scores_names = compute_tanabe_scores(
-            shared_alleles, shared_alleles_names, common_loci, common_loci_names
-        )
+        tanabe_scores = compute_tanabe_scores(matching_alleles, total_common_alleles)
 
         observed = scores_array_to_df(
-            shared_alleles,
-            shared_alleles_names,
+            sample_ids,
+            matching_alleles,
             common_loci,
-            common_loci_names,
+            total_common_alleles,
             tanabe_scores,
-            tanabe_scores_names,
             symmetric=True,
         )
 
@@ -472,92 +485,105 @@ class TestScoresToDataFrame:
                 {
                     "id1": "a",
                     "id2": "b",
-                    "shared_alleles": 4,
-                    "common_loci": 12,
+                    "n_common_loci": 4,
+                    "n_matching_alleles": 4,
+                    "n_total_alleles": 12,
                     "tanabe_score": 8 / 12,
                 },
                 {
                     "id1": "a",
                     "id2": "c",
-                    "shared_alleles": 3,
-                    "common_loci": 11,
+                    "n_common_loci": 4,
+                    "n_matching_alleles": 3,
+                    "n_total_alleles": 11,
                     "tanabe_score": 6 / 11,
                 },
                 {
                     "id1": "a",
                     "id2": "d",
-                    "shared_alleles": 0,
-                    "common_loci": 0,
+                    "n_common_loci": 0,
+                    "n_matching_alleles": 0,
+                    "n_total_alleles": 0,
                     "tanabe_score": 0,
                 },
                 {
                     "id1": "b",
                     "id2": "c",
-                    "shared_alleles": 5,
-                    "common_loci": 13,
+                    "n_common_loci": 5,
+                    "n_matching_alleles": 5,
+                    "n_total_alleles": 13,
                     "tanabe_score": 10 / 13,
                 },
                 {
                     "id1": "b",
                     "id2": "d",
-                    "shared_alleles": 0,
-                    "common_loci": 0,
+                    "n_common_loci": 0,
+                    "n_matching_alleles": 0,
+                    "n_total_alleles": 0,
                     "tanabe_score": 0,
                 },
                 {
                     "id1": "c",
                     "id2": "d",
-                    "shared_alleles": 0,
-                    "common_loci": 0,
+                    "n_common_loci": 0,
+                    "n_matching_alleles": 0,
+                    "n_total_alleles": 0,
                     "tanabe_score": 0,
                 },
                 {
                     "id1": "d",
                     "id2": "c",
-                    "shared_alleles": 0,
-                    "common_loci": 0,
+                    "n_common_loci": 0,
+                    "n_matching_alleles": 0,
+                    "n_total_alleles": 0,
                     "tanabe_score": 0,
                 },
                 {
                     "id1": "d",
                     "id2": "b",
-                    "shared_alleles": 0,
-                    "common_loci": 0,
+                    "n_common_loci": 0,
+                    "n_matching_alleles": 0,
+                    "n_total_alleles": 0,
                     "tanabe_score": 0,
                 },
                 {
                     "id1": "c",
                     "id2": "b",
-                    "shared_alleles": 5,
-                    "common_loci": 13,
+                    "n_common_loci": 5,
+                    "n_matching_alleles": 5,
+                    "n_total_alleles": 13,
                     "tanabe_score": 10 / 13,
                 },
                 {
                     "id1": "d",
                     "id2": "a",
-                    "shared_alleles": 0,
-                    "common_loci": 0,
+                    "n_common_loci": 0,
+                    "n_matching_alleles": 0,
+                    "n_total_alleles": 0,
                     "tanabe_score": 0,
                 },
                 {
                     "id1": "c",
                     "id2": "a",
-                    "shared_alleles": 3,
-                    "common_loci": 11,
+                    "n_common_loci": 4,
+                    "n_matching_alleles": 3,
+                    "n_total_alleles": 11,
                     "tanabe_score": 6 / 11,
                 },
                 {
                     "id1": "b",
                     "id2": "a",
-                    "shared_alleles": 4,
-                    "common_loci": 12,
+                    "n_common_loci": 4,
+                    "n_matching_alleles": 4,
+                    "n_total_alleles": 12,
                     "tanabe_score": 8 / 12,
                 },
             ]
         ).astype(
             {
-                "shared_alleles": "uint8",
-                "common_loci": "uint8",
+                "n_common_loci": "uint8",
+                "n_matching_alleles": "uint8",
+                "n_total_alleles": "uint8",
                 "tanabe_score": "float64",
             }
         )

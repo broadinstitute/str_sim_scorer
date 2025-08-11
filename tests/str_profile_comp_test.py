@@ -3,10 +3,10 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from str_sim_scorer import compare
+from str_sim_scorer.str_profile_comp import StrProfileComp
 
 
-class TestCompare:
+class TestStrProfileComp:
     def test_compare_two_profiles_as_array(self):
         df = pd.DataFrame(
             [
@@ -49,9 +49,9 @@ class TestCompare:
             ]
         )
 
-        observed = compare(
+        comp = StrProfileComp(
             df,
-            id_col_name="id",
+            sample_id_col_name="id",
             locus_col_names=[
                 "csf1po",
                 "d13s317",
@@ -68,27 +68,27 @@ class TestCompare:
                 "th01",
                 "tpox",
             ],
-            output="array",
         )
 
-        expected = {
-            "shared_alleles": np.array([[8, 1], [1, 6]]),
-            "common_loci": np.array([[16, 8], [8, 12]]),
-            "tanabe_scores": np.array([[1.0, 0.25], [0.25, 1.0]]),
-            "names": ["a", "b"],
-        }
+        observed_sample_ids = comp.sample_ids()
+        observed_n_common_loci = comp.n_common_loci()
+        observed_n_matching_alleles = comp.n_matching_alleles()
+        observed_total = comp.n_total_alleles()
+        observed_tanabe_scores = comp.tanabe_scores(output="array")
 
+        expected_samples_ids = ["a", "b"]
+        expected_n_common_loci = np.array([[6, 2], [2, 3]])
+        expected_n_matching_alleles = np.array([[8, 1], [1, 6]])
+        expected_total = np.array([[16, 8], [8, 12]])
+        expected_tanabe_scores = np.array([[1.0, 0.25], [0.25, 1.0]])
+
+        np.testing.assert_array_equal(observed_sample_ids, expected_samples_ids)
+        np.testing.assert_array_equal(observed_n_common_loci, expected_n_common_loci)
         np.testing.assert_array_equal(
-            observed["shared_alleles"], expected["shared_alleles"]
+            observed_n_matching_alleles, expected_n_matching_alleles
         )
-
-        np.testing.assert_array_equal(observed["common_loci"], expected["common_loci"])
-
-        np.testing.assert_array_equal(
-            observed["tanabe_scores"], expected["tanabe_scores"]
-        )
-
-        np.testing.assert_array_equal(observed["names"], expected["names"])
+        np.testing.assert_array_equal(observed_total, expected_total)
+        np.testing.assert_array_equal(observed_tanabe_scores, expected_tanabe_scores)
 
     def test_compare_two_profiles_as_df(self):
         df = pd.DataFrame(
@@ -132,9 +132,9 @@ class TestCompare:
             ]
         )
 
-        observed = compare(
+        comp = StrProfileComp(
             df,
-            id_col_name="id",
+            sample_id_col_name="id",
             locus_col_names=[
                 "csf1po",
                 "d13s317",
@@ -151,26 +151,30 @@ class TestCompare:
                 "th01",
                 "tpox",
             ],
-            output="df",
         )
+
+        observed = comp.tanabe_scores(output="df")
 
         expected = pd.DataFrame(
             [
                 {
                     "id1": "a",
                     "id2": "b",
+                    # csf1po and d21s11 are common loci
+                    "n_common_loci": 2,
                     # csf1po-12 is only shared allele
-                    "shared_alleles": 1,
+                    "n_matching_alleles": 1,
                     # csf1po*2+csf1po*2, d21s11+d21s11*3
-                    "common_loci": 8,
+                    "n_total_alleles": 8,
                     # 2*1/8
                     "tanabe_score": 0.25,
                 },
             ]
         ).astype(
             {
-                "shared_alleles": "uint8",
-                "common_loci": "uint8",
+                "n_common_loci": "uint8",
+                "n_matching_alleles": "uint8",
+                "n_total_alleles": "uint8",
                 "tanabe_score": "float64",
             }
         )
@@ -222,9 +226,9 @@ class TestCompare:
             ]
         )
 
-        observed = compare(
+        comp = StrProfileComp(
             df,
-            id_col_name="id",
+            sample_id_col_name="id",
             locus_col_names=[
                 "csf1po",
                 "d13s317",
@@ -241,30 +245,34 @@ class TestCompare:
                 "th01",
                 "tpox",
             ],
-            output="symmetric_df",
         )
+
+        observed = comp.tanabe_scores(output="symmetric_df")
 
         expected = pd.DataFrame(
             [
                 {
                     "id1": "a",
                     "id2": "b",
-                    "shared_alleles": 1,
-                    "common_loci": 8,
+                    "n_common_loci": 2,
+                    "n_matching_alleles": 1,
+                    "n_total_alleles": 8,
                     "tanabe_score": 0.25,
                 },
                 {
                     "id1": "b",
                     "id2": "a",
-                    "shared_alleles": 1,
-                    "common_loci": 8,
+                    "n_common_loci": 2,
+                    "n_matching_alleles": 1,
+                    "n_total_alleles": 8,
                     "tanabe_score": 0.25,
                 },
             ]
         ).astype(
             {
-                "shared_alleles": "uint8",
-                "common_loci": "uint8",
+                "n_common_loci": "uint8",
+                "n_matching_alleles": "uint8",
+                "n_total_alleles": "uint8",
                 "tanabe_score": "float64",
             }
         )
@@ -335,9 +343,9 @@ class TestCompare:
             ]
         )
 
-        observed = compare(
+        comp = StrProfileComp(
             df,
-            id_col_name="id",
+            sample_id_col_name="id",
             locus_col_names=[
                 "csf1po",
                 "d13s317",
@@ -354,46 +362,54 @@ class TestCompare:
                 "th01",
                 "tpox",
             ],
-            output="df",
         )
+
+        observed = comp.tanabe_scores(output="df")
 
         expected = pd.DataFrame(
             [
                 {
                     "id1": "a",
                     "id2": "b",
+                    # csf1po and d21s11 are common loci
+                    "n_common_loci": 2,
                     # csf1po-12 is only shared allele
-                    "shared_alleles": 1,
+                    "n_matching_alleles": 1,
                     # csf1po*2+csf1po*2, d21s11+d21s11*3
-                    "common_loci": 8,
+                    "n_total_alleles": 8,
                     # 2*1/8
                     "tanabe_score": 0.25,
                 },
                 {
                     "id1": "a",
                     "id2": "c",
+                    # csf1po is only common locus
+                    "n_common_loci": 1,
                     # csf1po-12 is only shared allele
-                    "shared_alleles": 1,
+                    "n_matching_alleles": 1,
                     # csf1po*2+csf1po*2
-                    "common_loci": 4,
+                    "n_total_alleles": 4,
                     # 2*1/4
                     "tanabe_score": 0.5,
                 },
                 {
                     "id1": "b",
                     "id2": "c",
+                    # csf1po and penta_d are common loci
+                    "n_common_loci": 2,
                     # csf1po*2, penta_d
-                    "shared_alleles": 3,
+                    "n_matching_alleles": 3,
                     # csf1po*4+penta_d*2
-                    "common_loci": 6,
-                    # 2*1/8
+                    "n_total_alleles": 6,
+                    # 2*3/6
                     "tanabe_score": 1.0,
                 },
             ]
         ).astype(
             {
-                "shared_alleles": "uint8",
-                "common_loci": "uint8",
+                "n_common_loci": "uint8",
+                "n_matching_alleles": "uint8",
+                "n_total_alleles": "uint8",
                 "tanabe_score": "float64",
             }
         )
@@ -402,3 +418,48 @@ class TestCompare:
         expected["id2"] = pd.Categorical(expected["id2"], categories=["a", "b", "c"])
 
         pd.testing.assert_frame_equal(observed, expected)
+
+    def test_properties(self):
+        df = pd.DataFrame(
+            [
+                {"id": "a", "locus1": "1,2", "locus2": "3"},
+                {"id": "b", "locus1": "2,3", "locus2": "4"},
+                {"id": "c", "locus1": "1", "locus2": pd.NA},
+            ]
+        )
+
+        comp = StrProfileComp(
+            df, sample_id_col_name="id", locus_col_names=["locus1", "locus2"]
+        )
+
+        assert comp.n_profiles == 3
+        assert comp.n_loci == 2
+        assert comp.sample_ids() == ["a", "b", "c"]
+
+    def test_cache_clearing(self):
+        df = pd.DataFrame(
+            [
+                {"id": "a", "locus1": "1,2"},
+                {"id": "b", "locus1": "2,3"},
+            ]
+        )
+
+        comp = StrProfileComp(df, sample_id_col_name="id", locus_col_names=["locus1"])
+
+        # Compute some results to populate cache
+        _ = comp.alleles()
+        _ = comp.n_matching_alleles()
+        _ = comp.tanabe_scores(output="array")
+
+        # Verify cache is populated
+        assert comp._alleles is not None
+        assert comp._n_matching_alleles is not None
+        assert comp._tanabe_scores is not None
+
+        # Clear cache
+        comp.empty()
+
+        # Verify cache is cleared
+        assert comp._alleles is None
+        assert comp._n_matching_alleles is None
+        assert comp._tanabe_scores is None
