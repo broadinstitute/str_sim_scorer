@@ -193,7 +193,7 @@ class TestCountCommonLoci:
             dtype="category",
         )
 
-        common_loci, total_common_alleles = count_common_loci(
+        common_loci, n_total_alleles = count_common_loci(
             alleles,
             sample_id_col_name="id",
             locus_col_name="locus",
@@ -209,7 +209,7 @@ class TestCountCommonLoci:
             dtype=np.uint16,
         )
 
-        expected_total_common_alleles = np.array(
+        expected_n_total_alleles = np.array(
             [
                 [12, 12, 11, 0],
                 [12, 14, 13, 0],
@@ -220,9 +220,7 @@ class TestCountCommonLoci:
         )
 
         np.testing.assert_array_equal(common_loci, expected_common_loci)
-        np.testing.assert_array_equal(
-            total_common_alleles, expected_total_common_alleles
-        )
+        np.testing.assert_array_equal(n_total_alleles, expected_n_total_alleles)
 
 
 class TestTanabeScore:
@@ -268,13 +266,13 @@ class TestTanabeScore:
             allele_col_name="allele",
         )
 
-        common_loci, total_common_alleles = count_common_loci(
+        common_loci, n_total_alleles = count_common_loci(
             alleles,
             sample_id_col_name="id",
             locus_col_name="locus",
         )
 
-        observed = compute_tanabe_scores(matching_alleles, total_common_alleles)
+        observed = compute_tanabe_scores(matching_alleles, n_total_alleles)
 
         expected = np.array(
             [
@@ -327,27 +325,29 @@ class TestScoresToDataFrame:
 
         sample_ids = ["a", "b", "c", "d"]
 
-        matching_alleles = count_matching_alleles(
+        n_matching_alleles = count_matching_alleles(
             alleles,
             sample_id_col_name="id",
             locus_col_name="locus",
             allele_col_name="allele",
         )
 
-        common_loci, total_common_alleles = count_common_loci(
+        n_common_loci, n_total_alleles = count_common_loci(
             alleles,
             sample_id_col_name="id",
             locus_col_name="locus",
         )
 
-        tanabe_scores = compute_tanabe_scores(matching_alleles, total_common_alleles)
+        tanabe_scores = compute_tanabe_scores(n_matching_alleles, n_total_alleles)
 
         observed = scores_array_to_df(
-            sample_ids,
-            matching_alleles,
-            common_loci,
-            total_common_alleles,
-            tanabe_scores,
+            sample_id_col_name="id",
+            sample_ids=sample_ids,
+            n_common_loci=n_common_loci,
+            n_matching_alleles=n_matching_alleles,
+            n_total_alleles=n_total_alleles,
+            tanabe_scores=tanabe_scores,
+            symmetric=False,
         )
 
         expected = pd.DataFrame(
@@ -456,27 +456,28 @@ class TestScoresToDataFrame:
 
         sample_ids = ["a", "b", "c", "d"]
 
-        matching_alleles = count_matching_alleles(
+        n_matching_alleles = count_matching_alleles(
             alleles,
             sample_id_col_name="id",
             locus_col_name="locus",
             allele_col_name="allele",
         )
 
-        common_loci, total_common_alleles = count_common_loci(
+        n_common_loci, n_total_alleles = count_common_loci(
             alleles,
             sample_id_col_name="id",
             locus_col_name="locus",
         )
 
-        tanabe_scores = compute_tanabe_scores(matching_alleles, total_common_alleles)
+        tanabe_scores = compute_tanabe_scores(n_matching_alleles, n_total_alleles)
 
         observed = scores_array_to_df(
-            sample_ids,
-            matching_alleles,
-            common_loci,
-            total_common_alleles,
-            tanabe_scores,
+            sample_id_col_name="id",
+            sample_ids=sample_ids,
+            n_common_loci=n_common_loci,
+            n_matching_alleles=n_matching_alleles,
+            n_total_alleles=n_total_alleles,
+            tanabe_scores=tanabe_scores,
             symmetric=True,
         )
 

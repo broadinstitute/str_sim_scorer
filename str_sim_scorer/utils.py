@@ -81,7 +81,9 @@ def count_matching_alleles(
 
     if sample_ids is not None:
         # ensure df is pivoted using the provided order of sample IDs
-        df["id"] = pd.Categorical(df["id"], categories=sample_ids, ordered=True)
+        df[sample_id_col_name] = pd.Categorical(
+            df[sample_id_col_name], categories=sample_ids, ordered=True
+        )
 
     # pivot into wide data frame indicating presence of each allele counts at each locus
     with warnings.catch_warnings():
@@ -167,7 +169,9 @@ def count_common_loci(
 
     if sample_ids is not None:
         # ensure df is pivoted using the provided order of sample IDs
-        df["id"] = pd.Categorical(df["id"], categories=sample_ids, ordered=True)
+        df[sample_id_col_name] = pd.Categorical(
+            df[sample_id_col_name], categories=sample_ids, ordered=True
+        )
 
     # pivot into wide data frame counting alleles observed at each locus
     with warnings.catch_warnings():
@@ -221,9 +225,10 @@ def compute_tanabe_scores(
 
 
 def scores_array_to_df(
+    sample_id_col_name: str,
     sample_ids: List[str],
-    n_matching_alleles: np.ndarray,
     n_common_loci: np.ndarray,
+    n_matching_alleles: np.ndarray,
     n_total_alleles: np.ndarray,
     tanabe_scores: np.ndarray,
     symmetric: bool = False,
@@ -231,9 +236,10 @@ def scores_array_to_df(
     """
     Convert symmetric score matrices into a long-form Pandas DataFrame.
 
+    :param sample_id_col_name: name of column for sample IDs
     :param sample_ids: list of sample IDs corresponding to matrix rows/columns
-    :param n_matching_alleles: symmetric array from `count_matching_alleles`
     :param n_common_loci: symmetric array from `count_common_loci` (common loci count)
+    :param n_matching_alleles: symmetric array from `count_matching_alleles`
     :param n_total_alleles: symmetric array from `count_common_loci` (total alleles)
     :param tanabe_scores: symmetric array from `compute_tanabe_scores`
     :param symmetric: if True, include both (id1, id2) and (id2, id1) rows
@@ -248,13 +254,13 @@ def scores_array_to_df(
     """
 
     i_upper, j_upper = np.triu_indices_from(tanabe_scores, k=1)
-    id1 = pd.Categorical.from_codes(i_upper, categories=sample_ids)
-    id2 = pd.Categorical.from_codes(j_upper, categories=sample_ids)
+    sample_id1 = pd.Categorical.from_codes(i_upper, categories=sample_ids)
+    sample_id2 = pd.Categorical.from_codes(j_upper, categories=sample_ids)
 
     df = pd.DataFrame(
         {
-            "id1": id1,
-            "id2": id2,
+            f"{sample_id_col_name}1": sample_id1,
+            f"{sample_id_col_name}2": sample_id2,
             "n_common_loci": n_common_loci[i_upper, j_upper],
             "n_matching_alleles": n_matching_alleles[i_upper, j_upper],
             "n_total_alleles": n_total_alleles[i_upper, j_upper],
@@ -271,7 +277,15 @@ def scores_array_to_df(
 
     if symmetric:
         df = pd.concat(
-            [df, df.rename(columns={"id1": "id2", "id2": "id1"})[::-1]],
+            [
+                df,
+                df.rename(
+                    columns={
+                        f"{sample_id_col_name}1": f"{sample_id_col_name}2",
+                        "id2": f"{sample_id_col_name}1",
+                    }
+                )[::-1],
+            ],
             ignore_index=True,
         )
 

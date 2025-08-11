@@ -1,3 +1,5 @@
+from str_sim_scorer import StrSimScorer
+
 # STR Similarity Scorer
 
 This repository contains a Python package to compute the [Tanabe score](https://www.cellosaurus.org/str-search/help.html) ("non-empty markers" mode) for pairs of records in an input data frame.
@@ -74,7 +76,7 @@ df = pd.DataFrame(
 )
 
 # Create the comparison object
-comp = StrSimScorer(
+scorer = StrSimScorer(
     df,
     sample_id_col_name="id",
     locus_col_names=[
@@ -96,7 +98,7 @@ comp = StrSimScorer(
 )
 
 # Get Tanabe scores as a DataFrame (upper triangle only)
-tanabe_scores = comp.tanabe_scores(output="df")
+tanabe_scores = scorer.tanabe_scores(output="df")
 ```
 
 ### Output formats
@@ -137,13 +139,20 @@ array([[1.        , 0.26086957, 0.11428571],
 The `StrSimScorer` class also provides access to intermediate matrices:
 
 ```py
+from str_sim_scorer import StrSimScorer
+
+scorer = StrSimScorer(...)
+
 # Get the processed alleles DataFrame
-alleles = comp.alleles()
+alleles = scorer.alleles()
 
 # Get individual matrices
-common_loci = comp.n_common_loci()
-matching_alleles = comp.n_matching_alleles()
-total_alleles = comp.n_total_alleles()
+common_loci = scorer.n_common_loci()
+matching_alleles = scorer.n_matching_alleles()
+total_alleles = scorer.n_total_alleles()
+
+# Get sample IDs in order of the rows/columns of the matrices
+sample_ids = scorer.sample_ids()
 ```
 
 ## Development

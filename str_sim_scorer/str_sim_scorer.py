@@ -174,18 +174,20 @@ class StrSimScorer:
             return self._tanabe_scores
         elif output == "df":
             return scores_array_to_df(
+                sample_id_col_name=self.sample_id_col_name,
                 sample_ids=self.sample_ids(),
-                n_matching_alleles=self.n_matching_alleles(),
                 n_common_loci=self.n_common_loci(),
+                n_matching_alleles=self.n_matching_alleles(),
                 n_total_alleles=self.n_total_alleles(),
                 tanabe_scores=self._tanabe_scores,
                 symmetric=False,
             )
         elif output == "symmetric_df":
             return scores_array_to_df(
+                sample_id_col_name=self.sample_id_col_name,
                 sample_ids=self.sample_ids(),
-                n_matching_alleles=self.n_matching_alleles(),
                 n_common_loci=self.n_common_loci(),
+                n_matching_alleles=self.n_matching_alleles(),
                 n_total_alleles=self.n_total_alleles(),
                 tanabe_scores=self._tanabe_scores,
                 symmetric=True,

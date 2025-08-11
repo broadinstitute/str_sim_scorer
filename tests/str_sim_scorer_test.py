@@ -49,7 +49,7 @@ class TestStrSimScorer:
             ]
         )
 
-        comp = StrSimScorer(
+        scorer = StrSimScorer(
             df,
             sample_id_col_name="id",
             locus_col_names=[
@@ -70,11 +70,11 @@ class TestStrSimScorer:
             ],
         )
 
-        observed_sample_ids = comp.sample_ids()
-        observed_n_common_loci = comp.n_common_loci()
-        observed_n_matching_alleles = comp.n_matching_alleles()
-        observed_total = comp.n_total_alleles()
-        observed_tanabe_scores = comp.tanabe_scores(output="array")
+        observed_sample_ids = scorer.sample_ids()
+        observed_n_common_loci = scorer.n_common_loci()
+        observed_n_matching_alleles = scorer.n_matching_alleles()
+        observed_total = scorer.n_total_alleles()
+        observed_tanabe_scores = scorer.tanabe_scores(output="array")
 
         expected_samples_ids = ["a", "b"]
         expected_n_common_loci = np.array([[6, 2], [2, 3]])
@@ -94,7 +94,7 @@ class TestStrSimScorer:
         df = pd.DataFrame(
             [
                 {
-                    "id": "a",
+                    "str_profile_id": "a",
                     "source_group": "WGS Inferred",  # column isn't used
                     "csf1po": "11, 12",  # multi-allelic
                     "d13s317": "10",
@@ -112,7 +112,7 @@ class TestStrSimScorer:
                     "tpox": "9, 9",  # homozygous (should be treated as just "9")
                 },
                 {
-                    "id": "b",
+                    "str_profile_id": "b",
                     "source_group": "Mnemosyne",
                     "csf1po": "9, 12",
                     "d13s317": pd.NA,
@@ -132,9 +132,9 @@ class TestStrSimScorer:
             ]
         )
 
-        comp = StrSimScorer(
+        scorer = StrSimScorer(
             df,
-            sample_id_col_name="id",
+            sample_id_col_name="str_profile_id",
             locus_col_names=[
                 "csf1po",
                 "d13s317",
@@ -153,13 +153,13 @@ class TestStrSimScorer:
             ],
         )
 
-        observed = comp.tanabe_scores(output="df")
+        observed = scorer.tanabe_scores(output="df")
 
         expected = pd.DataFrame(
             [
                 {
-                    "id1": "a",
-                    "id2": "b",
+                    "str_profile_id1": "a",
+                    "str_profile_id2": "b",
                     # csf1po and d21s11 are common loci
                     "n_common_loci": 2,
                     # csf1po-12 is only shared allele
@@ -179,8 +179,12 @@ class TestStrSimScorer:
             }
         )
 
-        expected["id1"] = pd.Categorical(expected["id1"], categories=["a", "b"])
-        expected["id2"] = pd.Categorical(expected["id2"], categories=["a", "b"])
+        expected["str_profile_id1"] = pd.Categorical(
+            expected["str_profile_id1"], categories=["a", "b"]
+        )
+        expected["str_profile_id2"] = pd.Categorical(
+            expected["str_profile_id2"], categories=["a", "b"]
+        )
 
         pd.testing.assert_frame_equal(observed, expected)
 
@@ -226,7 +230,7 @@ class TestStrSimScorer:
             ]
         )
 
-        comp = StrSimScorer(
+        scorer = StrSimScorer(
             df,
             sample_id_col_name="id",
             locus_col_names=[
@@ -247,7 +251,7 @@ class TestStrSimScorer:
             ],
         )
 
-        observed = comp.tanabe_scores(output="symmetric_df")
+        observed = scorer.tanabe_scores(output="symmetric_df")
 
         expected = pd.DataFrame(
             [
@@ -343,7 +347,7 @@ class TestStrSimScorer:
             ]
         )
 
-        comp = StrSimScorer(
+        scorer = StrSimScorer(
             df,
             sample_id_col_name="id",
             locus_col_names=[
@@ -364,7 +368,7 @@ class TestStrSimScorer:
             ],
         )
 
-        observed = comp.tanabe_scores(output="df")
+        observed = scorer.tanabe_scores(output="df")
 
         expected = pd.DataFrame(
             [
@@ -428,13 +432,13 @@ class TestStrSimScorer:
             ]
         )
 
-        comp = StrSimScorer(
+        scorer = StrSimScorer(
             df, sample_id_col_name="id", locus_col_names=["locus1", "locus2"]
         )
 
-        assert comp.n_profiles == 3
-        assert comp.n_loci == 2
-        assert comp.sample_ids() == ["a", "b", "c"]
+        assert scorer.n_profiles == 3
+        assert scorer.n_loci == 2
+        assert scorer.sample_ids() == ["a", "b", "c"]
 
     def test_cache_clearing(self):
         df = pd.DataFrame(
@@ -444,22 +448,22 @@ class TestStrSimScorer:
             ]
         )
 
-        comp = StrSimScorer(df, sample_id_col_name="id", locus_col_names=["locus1"])
+        scorer = StrSimScorer(df, sample_id_col_name="id", locus_col_names=["locus1"])
 
         # Compute some results to populate cache
-        _ = comp.alleles()
-        _ = comp.n_matching_alleles()
-        _ = comp.tanabe_scores(output="array")
+        _ = scorer.alleles()
+        _ = scorer.n_matching_alleles()
+        _ = scorer.tanabe_scores(output="array")
 
         # Verify cache is populated
-        assert comp._alleles is not None
-        assert comp._n_matching_alleles is not None
-        assert comp._tanabe_scores is not None
+        assert scorer._alleles is not None
+        assert scorer._n_matching_alleles is not None
+        assert scorer._tanabe_scores is not None
 
         # Clear cache
-        comp.empty()
+        scorer.empty()
 
         # Verify cache is cleared
-        assert comp._alleles is None
-        assert comp._n_matching_alleles is None
-        assert comp._tanabe_scores is None
+        assert scorer._alleles is None
+        assert scorer._n_matching_alleles is None
+        assert scorer._tanabe_scores is None
