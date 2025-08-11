@@ -5,6 +5,10 @@ This repository contains a Python package to compute the [Tanabe score](https://
 
 This package computes the number of matching and total alleles and common loci largely through matrix algebra, so it's fast enough to be run on thousands of samples (millions of pairs).
 
+## Installation
+
+Install `str_sim_scorer` [from PyPI](https://pypi.org/project/str_sim_scorer/) using the package manager of your choice.
+
 ## Usage
 
 The `StrSimScorer` class provides an object-oriented interface with caching for efficient computation:
