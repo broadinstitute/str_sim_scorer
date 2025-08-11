@@ -340,9 +340,9 @@ class TestStrSimScorer:
             ]
         ).astype(
             {
-                "n_common_loci": "uint8",
-                "n_matching_alleles": "uint8",
-                "n_total_alleles": "uint8",
+                "n_common_loci": "uint16",
+                "n_matching_alleles": "uint16",
+                "n_total_alleles": "uint16",
                 "tanabe_score": "float64",
             }
         )
@@ -442,9 +442,9 @@ class TestStrSimScorer:
             ]
         ).astype(
             {
-                "n_common_loci": "uint8",
-                "n_matching_alleles": "uint8",
-                "n_total_alleles": "uint8",
+                "n_common_loci": "uint16",
+                "n_matching_alleles": "uint16",
+                "n_total_alleles": "uint16",
                 "tanabe_score": "float64",
             }
         )
@@ -579,9 +579,9 @@ class TestStrSimScorer:
             ]
         ).astype(
             {
-                "n_common_loci": "uint8",
-                "n_matching_alleles": "uint8",
-                "n_total_alleles": "uint8",
+                "n_common_loci": "uint16",
+                "n_matching_alleles": "uint16",
+                "n_total_alleles": "uint16",
                 "tanabe_score": "float64",
             }
         )

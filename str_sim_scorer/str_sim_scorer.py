@@ -102,7 +102,6 @@ class StrSimScorer:
                 locus_col_name="locus",
                 allele_col_name="allele",
                 sample_ids=self.sample_ids(),
-                locus_names=self.locus_col_names,
             )
 
         return self._n_matching_alleles
@@ -124,7 +123,6 @@ class StrSimScorer:
                 sample_id_col_name=self.sample_id_col_name,
                 locus_col_name="locus",
                 sample_ids=self.sample_ids(),
-                locus_names=self.locus_col_names,
             )
 
         return self._n_common_loci
@@ -147,7 +145,6 @@ class StrSimScorer:
                 sample_id_col_name=self.sample_id_col_name,
                 locus_col_name="locus",
                 sample_ids=self.sample_ids(),
-                locus_names=self.locus_col_names,
             )
 
         return self._n_total_alleles
