@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -79,7 +81,7 @@ class TestStrSimScorer:
         expected_samples_ids = ["a", "b"]
         expected_n_common_loci = np.array([[6, 2], [2, 3]])
         expected_n_matching_alleles = np.array([[8, 1], [1, 6]])
-        expected_total = np.array([[16, 8], [8, 12]])
+        expected_n_total_alleles = np.array([[16, 8], [8, 12]])
         expected_tanabe_scores = np.array([[1.0, 0.25], [0.25, 1.0]])
 
         np.testing.assert_array_equal(observed_sample_ids, expected_samples_ids)
@@ -87,7 +89,173 @@ class TestStrSimScorer:
         np.testing.assert_array_equal(
             observed_n_matching_alleles, expected_n_matching_alleles
         )
-        np.testing.assert_array_equal(observed_total, expected_total)
+        np.testing.assert_array_equal(observed_total, expected_n_total_alleles)
+        np.testing.assert_array_equal(observed_tanabe_scores, expected_tanabe_scores)
+
+    def test_compare_two_profiles_one_empty_as_array(self):
+        df = pd.DataFrame(
+            [
+                {
+                    "id": "a",
+                    "source_group": "WGS Inferred",  # column isn't used
+                    "csf1po": "11, 12",  # multi-allelic
+                    "d13s317": "10",
+                    "d16s539": pd.NA,
+                    "d18s51": pd.NA,
+                    "d21s11": "1",
+                    "d3s1358": "15,14",  # no space after comma
+                    "d5s818": pd.NA,
+                    "d7s820": pd.NA,
+                    "d8s1179": pd.NA,
+                    "fga": pd.NA,
+                    "penta_d": pd.NA,
+                    "penta_e": "11.1",  # partial repeat
+                    "th01": pd.NA,
+                    "tpox": "9, 9",  # homozygous (should be treated as just "9")
+                },
+                {
+                    "id": "b",
+                    "source_group": "Mnemosyne",
+                    "csf1po": pd.NA,
+                    "d13s317": pd.NA,
+                    "d16s539": pd.NA,
+                    "d18s51": pd.NA,
+                    "d21s11": pd.NA,
+                    "d3s1358": pd.NA,
+                    "d5s818": pd.NA,
+                    "d7s820": pd.NA,
+                    "d8s1179": pd.NA,
+                    "fga": pd.NA,
+                    "penta_d": pd.NA,
+                    "penta_e": pd.NA,
+                    "th01": pd.NA,
+                    "tpox": pd.NA,
+                },
+            ]
+        )
+
+        scorer = StrSimScorer(
+            df,
+            sample_id_col_name="id",
+            locus_col_names=[
+                "csf1po",
+                "d13s317",
+                "d16s539",
+                "d18s51",
+                "d21s11",
+                "d3s1358",
+                "d5s818",
+                "d7s820",
+                "d8s1179",
+                "fga",
+                "penta_d",
+                "penta_e",
+                "th01",
+                "tpox",
+            ],
+        )
+
+        observed_sample_ids = scorer.sample_ids()
+        observed_n_common_loci = scorer.n_common_loci()
+        observed_n_matching_alleles = scorer.n_matching_alleles()
+        observed_total = scorer.n_total_alleles()
+        observed_tanabe_scores = scorer.tanabe_scores(output="array")
+
+        expected_samples_ids = ["a", "b"]
+        expected_n_common_loci = np.array([[6, 0], [0, 0]])
+        expected_n_matching_alleles = np.array([[8, 0], [0, 0]])
+        expected_n_total_alleles = np.array([[16, 0], [0, 0]])
+        expected_tanabe_scores = np.array([[1.0, 0], [0, 0.0]])
+
+        np.testing.assert_array_equal(observed_sample_ids, expected_samples_ids)
+        np.testing.assert_array_equal(observed_n_common_loci, expected_n_common_loci)
+        np.testing.assert_array_equal(
+            observed_n_matching_alleles, expected_n_matching_alleles
+        )
+        np.testing.assert_array_equal(observed_total, expected_n_total_alleles)
+        np.testing.assert_array_equal(observed_tanabe_scores, expected_tanabe_scores)
+
+    def test_compare_two_profiles_both_empty_as_array(self):
+        df = pd.DataFrame(
+            [
+                {
+                    "id": "a",
+                    "source_group": "WGS Inferred",  # column isn't used
+                    "csf1po": pd.NA,
+                    "d13s317": pd.NA,
+                    "d16s539": pd.NA,
+                    "d18s51": pd.NA,
+                    "d21s11": pd.NA,
+                    "d3s1358": pd.NA,
+                    "d5s818": pd.NA,
+                    "d7s820": pd.NA,
+                    "d8s1179": pd.NA,
+                    "fga": pd.NA,
+                    "penta_d": pd.NA,
+                    "penta_e": pd.NA,
+                    "th01": pd.NA,
+                    "tpox": pd.NA,
+                },
+                {
+                    "id": "b",
+                    "source_group": "Mnemosyne",
+                    "csf1po": pd.NA,
+                    "d13s317": pd.NA,
+                    "d16s539": pd.NA,
+                    "d18s51": pd.NA,
+                    "d21s11": pd.NA,
+                    "d3s1358": pd.NA,
+                    "d5s818": pd.NA,
+                    "d7s820": pd.NA,
+                    "d8s1179": pd.NA,
+                    "fga": pd.NA,
+                    "penta_d": pd.NA,
+                    "penta_e": pd.NA,
+                    "th01": pd.NA,
+                    "tpox": pd.NA,
+                },
+            ]
+        )
+
+        scorer = StrSimScorer(
+            df,
+            sample_id_col_name="id",
+            locus_col_names=[
+                "csf1po",
+                "d13s317",
+                "d16s539",
+                "d18s51",
+                "d21s11",
+                "d3s1358",
+                "d5s818",
+                "d7s820",
+                "d8s1179",
+                "fga",
+                "penta_d",
+                "penta_e",
+                "th01",
+                "tpox",
+            ],
+        )
+
+        observed_sample_ids = scorer.sample_ids()
+        observed_n_common_loci = scorer.n_common_loci()
+        observed_n_matching_alleles = scorer.n_matching_alleles()
+        observed_total = scorer.n_total_alleles()
+        observed_tanabe_scores = scorer.tanabe_scores(output="array")
+
+        expected_samples_ids = ["a", "b"]
+        expected_n_common_loci = np.array([[0, 0], [0, 0]])
+        expected_n_matching_alleles = np.array([[0, 0], [0, 0]])
+        expected_n_total_alleles = np.array([[0, 0], [0, 0]])
+        expected_tanabe_scores = np.array([[0, 0], [0, 0]])
+
+        np.testing.assert_array_equal(observed_sample_ids, expected_samples_ids)
+        np.testing.assert_array_equal(observed_n_common_loci, expected_n_common_loci)
+        np.testing.assert_array_equal(
+            observed_n_matching_alleles, expected_n_matching_alleles
+        )
+        np.testing.assert_array_equal(observed_total, expected_n_total_alleles)
         np.testing.assert_array_equal(observed_tanabe_scores, expected_tanabe_scores)
 
     def test_compare_two_profiles_as_df(self):
@@ -422,6 +590,38 @@ class TestStrSimScorer:
         expected["id2"] = pd.Categorical(expected["id2"], categories=["a", "b", "c"])
 
         pd.testing.assert_frame_equal(observed, expected)
+
+    def test_large(self):
+        test_data_path = Path(__file__).parent / "data"
+        str_profiles = pd.read_parquet(test_data_path / "str_profiles.parquet")
+
+        scorer = StrSimScorer(
+            df=str_profiles,
+            sample_id_col_name="str_profile_id",
+            locus_col_names=[
+                "csf1po",
+                "d13s317",
+                "d16s539",
+                "d18s51",
+                "d21s11",
+                "d3s1358",
+                "d5s818",
+                "d7s820",
+                "d8s1179",
+                "fga",
+                "penta_d",
+                "penta_e",
+                "th01",
+                "tpox",
+            ],
+        )
+
+        observed = scorer.tanabe_scores(output="df")
+        expected = pd.read_parquet(test_data_path / "tanabe_scores_df.parquet")
+
+        for c in observed.columns:  # pyright: ignore
+            # this is much faster than `assert_frame_equal` for this very long df
+            np.testing.assert_array_equal(observed[c], expected[c])
 
     def test_properties(self):
         df = pd.DataFrame(

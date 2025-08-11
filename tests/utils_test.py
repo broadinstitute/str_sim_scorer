@@ -142,6 +142,17 @@ class TestCountSharedAlleles:
             sample_id_col_name="id",
             locus_col_name="locus",
             allele_col_name="allele",
+            sample_ids=["a", "b", "c", "d"],
+            locus_names=[
+                "csf1po",
+                "d13s317",
+                "fga",
+                "penta_d",
+                "penta_e",
+                "tpox",
+                "d7s820",
+                "unobserved_locus_in_all",
+            ],
         )
 
         expected = np.array(
@@ -197,6 +208,17 @@ class TestCountCommonLoci:
             alleles,
             sample_id_col_name="id",
             locus_col_name="locus",
+            sample_ids=["a", "b", "c", "d"],
+            locus_names=[
+                "csf1po",
+                "d13s317",
+                "fga",
+                "penta_d",
+                "penta_e",
+                "tpox",
+                "d7s820",
+                "unobserved_locus_in_all",
+            ],
         )
 
         expected_common_loci = np.array(
@@ -264,12 +286,34 @@ class TestTanabeScore:
             sample_id_col_name="id",
             locus_col_name="locus",
             allele_col_name="allele",
+            sample_ids=["a", "b", "c", "d"],
+            locus_names=[
+                "csf1po",
+                "d13s317",
+                "fga",
+                "penta_d",
+                "penta_e",
+                "tpox",
+                "d7s820",
+                "unobserved_locus_in_all",
+            ],
         )
 
         common_loci, n_total_alleles = count_common_loci(
             alleles,
             sample_id_col_name="id",
             locus_col_name="locus",
+            sample_ids=["a", "b", "c", "d"],
+            locus_names=[
+                "csf1po",
+                "d13s317",
+                "fga",
+                "penta_d",
+                "penta_e",
+                "tpox",
+                "d7s820",
+                "unobserved_locus_in_all",
+            ],
         )
 
         observed = compute_tanabe_scores(matching_alleles, n_total_alleles)
@@ -330,12 +374,34 @@ class TestScoresToDataFrame:
             sample_id_col_name="id",
             locus_col_name="locus",
             allele_col_name="allele",
+            sample_ids=["a", "b", "c", "d"],
+            locus_names=[
+                "csf1po",
+                "d13s317",
+                "fga",
+                "penta_d",
+                "penta_e",
+                "tpox",
+                "d7s820",
+                "unobserved_locus_in_all",
+            ],
         )
 
         n_common_loci, n_total_alleles = count_common_loci(
             alleles,
             sample_id_col_name="id",
             locus_col_name="locus",
+            sample_ids=["a", "b", "c", "d"],
+            locus_names=[
+                "csf1po",
+                "d13s317",
+                "fga",
+                "penta_d",
+                "penta_e",
+                "tpox",
+                "d7s820",
+                "unobserved_locus_in_all",
+            ],
         )
 
         tanabe_scores = compute_tanabe_scores(n_matching_alleles, n_total_alleles)
@@ -461,12 +527,34 @@ class TestScoresToDataFrame:
             sample_id_col_name="id",
             locus_col_name="locus",
             allele_col_name="allele",
+            sample_ids=["a", "b", "c", "d"],
+            locus_names=[
+                "csf1po",
+                "d13s317",
+                "fga",
+                "penta_d",
+                "penta_e",
+                "tpox",
+                "d7s820",
+                "unobserved_locus_in_all",
+            ],
         )
 
         n_common_loci, n_total_alleles = count_common_loci(
             alleles,
             sample_id_col_name="id",
             locus_col_name="locus",
+            sample_ids=["a", "b", "c", "d"],
+            locus_names=[
+                "csf1po",
+                "d13s317",
+                "fga",
+                "penta_d",
+                "penta_e",
+                "tpox",
+                "d7s820",
+                "unobserved_locus_in_all",
+            ],
         )
 
         tanabe_scores = compute_tanabe_scores(n_matching_alleles, n_total_alleles)

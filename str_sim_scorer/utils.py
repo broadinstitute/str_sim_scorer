@@ -59,7 +59,8 @@ def count_matching_alleles(
     sample_id_col_name: str,
     locus_col_name: str,
     allele_col_name: str,
-    sample_ids: Optional[List[str]] = None,
+    sample_ids: List[str],
+    locus_names: List[str],
 ) -> np.ndarray:
     """
     Given a long data frame with columns for sample ID, STR locus name (e.g. "tpox"),
@@ -71,8 +72,9 @@ def count_matching_alleles(
     :param sample_id_col_name: name of column containing a sample ID
     :param locus_col_name: name of column containing an STR locus name
     :param allele_col_name: name of column containing an allele count
-    :param sample_ids: optional list of sample IDs to order the array by (instead of the
-    default Python string sorting of the sample IDs)
+    :param sample_ids: list of sample IDs (the output array rows/cols will be ordered
+    by this list)
+    :param locus_names: names of STR loci that might be in `df`
     :return: a symmetric matrix counting the matching alleles for pairs of samples
     """
 
@@ -93,6 +95,13 @@ def count_matching_alleles(
             index=[locus_col_name, allele_col_name],
             columns=sample_id_col_name,
         ).notna()
+
+    if len(df) == 0:
+        # this might happen if intial df has no rows
+        df = pd.DataFrame(False, columns=sample_ids, index=locus_names)
+    elif sample_ids is not None:
+        # ensure pivot has a column for every sample ID
+        df = df.reindex(columns=sample_ids, fill_value=False)
 
     # convert to sparse matrix (sample_id_col_name by locus_allele_cols)
     x = sparse.csc_array(df, dtype=np.uint16)
@@ -147,7 +156,8 @@ def count_common_loci(
     df: pd.DataFrame,
     sample_id_col_name: str,
     locus_col_name: str,
-    sample_ids: Optional[List[str]] = None,
+    sample_ids: List[str],
+    locus_names: List[str],
 ) -> Tuple[np.ndarray, np.ndarray]:
     """
     Given a long data frame with columns for ID (i.e. sample ID), STR locus name (e.g.
@@ -158,8 +168,9 @@ def count_common_loci(
     :param df: a data frame prepared by `collect_alleles`
     :param sample_id_col_name: name of column containing a sample ID
     :param locus_col_name: name of column containing an STR locus name
-    :param sample_ids: optional list of sample IDs to order the array by (instead of the
-    default Python string sorting of the sample IDs)
+    :param sample_ids: list of sample IDs (the output array rows/cols will be ordered
+    by this list)
+    :param locus_names: names of STR loci that might be in `df`
     :return: a tuple of (1) symmetric matrix counting common loci for pairs of samples
              and (2) symmetric matrix counting total alleles at common loci for pairs
     """
@@ -182,6 +193,13 @@ def count_common_loci(
             columns=locus_col_name,
             aggfunc=np.sum,  # pyright: ignore
         )
+
+    if len(df) == 0:
+        # this might happen if intial df has no rows
+        df = pd.DataFrame(False, columns=locus_names, index=sample_ids)
+    elif sample_ids is not None:
+        # ensure pivot has a row for every sample ID
+        df = df.reindex(index=sample_ids, fill_value=0)
 
     # Minkowski addition gives us the pairwise sums of the rows
     m = np.array(df)
