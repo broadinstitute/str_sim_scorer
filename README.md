@@ -1,12 +1,17 @@
 # STR Similarity Scorer
 
-This repository contains a single Python module to compute the [Tanabe score](https://www.cellosaurus.org/str-search/help.html) ("non-empty markers" mode) for pairs of records in an input data frame.
+This repository contains a Python package to compute the [Tanabe score](https://www.cellosaurus.org/str-search/help.html) ("non-empty markers" mode) for pairs of records in an input data frame.
+
+
+This package computes the number of matching and total alleles and common loci largely through matrix algebra, so it's fast enough to be run on thousands of samples (millions of pairs).
 
 ## Usage
 
+The `StrSimScorer` class provides an object-oriented interface with caching for efficient computation:
+
 ```py
 import pandas as pd
-import str_sim_scorer
+from str_sim_scorer import StrSimScorer
 
 df = pd.DataFrame(
     [
@@ -64,9 +69,10 @@ df = pd.DataFrame(
     ]
 )
 
-tanabe_scores = str_sim_scorer.compare(
+# Create the comparison object
+comp = StrSimScorer(
     df,
-    id_col_name="id",
+    sample_id_col_name="id",
     locus_col_names=[
         "csf1po",
         "d13s317",
@@ -83,40 +89,58 @@ tanabe_scores = str_sim_scorer.compare(
         "th01",
         "tpox",
     ],
-    output="df",
 )
+
+# Get Tanabe scores as a DataFrame (upper triangle only)
+tanabe_scores = comp.tanabe_scores(output="df")
 ```
 
-Using `output="df"` returns a data frame for distinct pairs of IDs:
+### Output formats
+
+Using `output="df"` returns a DataFrame for distinct pairs of IDs:
 ```
 >>> print(tanabe_scores)
-       id1      id2    shared_alleles       common_loci tanabe_score
-0  sample1  sample2                 6                46     0.260870
-1  sample1  sample3                 2                35     0.114286
-2  sample2  sample3                 5                35     0.285714
+       id1      id2  n_common_loci  n_matching_alleles  n_total_alleles  tanabe_score
+0  sample1  sample2             14                   6               46      0.260870
+1  sample1  sample3             12                   2               35      0.114286
+2  sample2  sample3             12                   5               35      0.285714
 ```
 
-Using `output="symmetric_df"` returns the same data frame with (id1, id2) rows repeated as (id2, id1):
+Using `output="symmetric_df"` returns the same data with both (id1, id2) and (id2, id1) rows:
 ```
->>> print(tanabe_scores)
-       id1      id2    shared_alleles       common_loci tanabe_score
-0  sample1  sample2                 6                46     0.260870
-1  sample1  sample3                 2                35     0.114286
-2  sample2  sample3                 5                35     0.285714
-3  sample2  sample1                 6                46     0.260870
-4  sample3  sample1                 2                35     0.114286
-5  sample3  sample2                 5                35     0.285714
+>>> tanabe_scores_sym = comp.tanabe_scores(output="symmetric_df")
+>>> print(tanabe_scores_sym)
+       id1      id2  n_common_loci  n_matching_alleles  n_total_alleles  tanabe_score
+0  sample1  sample2             14                   6               46      0.260870
+1  sample1  sample3             12                   2               35      0.114286
+2  sample2  sample3             12                   5               35      0.285714
+5  sample3  sample2             12                   5               35      0.285714
+4  sample3  sample1             12                   2               35      0.114286
+3  sample2  sample1             14                   6               46      0.260870
 ```
 
-Finally, `output="array"` returns a dictionary of a symmetric numpy arrays for `shared_alleles`, `common_loci`, and `tanabe_score`, along with their row/column `names`:
+Using `output="array"` returns the raw symmetric matrix:
 ```
->>> print(tanabe_scores["tanabe_scores"])
+>>> tanabe_array = comp.tanabe_scores(output="array")
+>>> print(tanabe_array)
 array([[1.        , 0.26086957, 0.11428571],
        [0.26086957, 1.        , 0.28571429],
        [0.11428571, 0.28571429, 1.        ]])
 ```
 
-This package computes the number of shared alleles and common markers largely through matrix algebra, so it is fast enough to be run on thousands of records (millions of pairs). 
+### Accessing individual components
+
+The `StrSimScorer` class also provides access to intermediate matrices:
+
+```py
+# Get the processed alleles DataFrame
+alleles = comp.alleles()
+
+# Get individual matrices
+common_loci = comp.n_common_loci()
+matching_alleles = comp.n_matching_alleles()
+total_alleles = comp.n_total_alleles()
+```
 
 ## Development
 

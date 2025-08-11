@@ -3,10 +3,10 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from str_sim_scorer.str_profile_comp import StrProfileComp
+from str_sim_scorer.str_sim_scorer import StrSimScorer
 
 
-class TestStrProfileComp:
+class TestStrSimScorer:
     def test_compare_two_profiles_as_array(self):
         df = pd.DataFrame(
             [
@@ -49,7 +49,7 @@ class TestStrProfileComp:
             ]
         )
 
-        comp = StrProfileComp(
+        comp = StrSimScorer(
             df,
             sample_id_col_name="id",
             locus_col_names=[
@@ -132,7 +132,7 @@ class TestStrProfileComp:
             ]
         )
 
-        comp = StrProfileComp(
+        comp = StrSimScorer(
             df,
             sample_id_col_name="id",
             locus_col_names=[
@@ -226,7 +226,7 @@ class TestStrProfileComp:
             ]
         )
 
-        comp = StrProfileComp(
+        comp = StrSimScorer(
             df,
             sample_id_col_name="id",
             locus_col_names=[
@@ -343,7 +343,7 @@ class TestStrProfileComp:
             ]
         )
 
-        comp = StrProfileComp(
+        comp = StrSimScorer(
             df,
             sample_id_col_name="id",
             locus_col_names=[
@@ -428,7 +428,7 @@ class TestStrProfileComp:
             ]
         )
 
-        comp = StrProfileComp(
+        comp = StrSimScorer(
             df, sample_id_col_name="id", locus_col_names=["locus1", "locus2"]
         )
 
@@ -444,7 +444,7 @@ class TestStrProfileComp:
             ]
         )
 
-        comp = StrProfileComp(df, sample_id_col_name="id", locus_col_names=["locus1"])
+        comp = StrSimScorer(df, sample_id_col_name="id", locus_col_names=["locus1"])
 
         # Compute some results to populate cache
         _ = comp.alleles()

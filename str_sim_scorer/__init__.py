@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from importlib import metadata as importlib_metadata
 
-from .str_profile_comp import StrProfileComp
+from .str_sim_scorer import StrSimScorer
 from .utils import (
     collect_alleles,
     compute_tanabe_scores,
@@ -22,7 +22,7 @@ def get_version() -> str:
 version: str = get_version()
 
 __all__ = [
-    "StrProfileComp",
+    "StrSimScorer",
     "collect_alleles",
     "compute_tanabe_scores",
     "count_common_loci",

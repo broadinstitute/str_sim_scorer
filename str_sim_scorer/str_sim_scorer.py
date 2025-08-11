@@ -14,7 +14,7 @@ from str_sim_scorer.utils import (
 )
 
 
-class StrProfileComp:
+class StrSimScorer:
     """
     A class for performing STR (Short Tandem Repeat) profile comparisons.
 
@@ -30,7 +30,7 @@ class StrProfileComp:
         locus_col_names: List[str],
     ) -> None:
         """
-        Initialize the StrProfileComp with STR profile data.
+        Initialize the StrSimScorer with STR profile data.
 
         :param df: DataFrame containing STR profile data
         :param sample_id_col_name: Name of the column containing sample IDs
@@ -60,7 +60,9 @@ class StrProfileComp:
             assert bool(~self.df[self.sample_id_col_name].duplicated().any()), (
                 "There are duplicate sample IDs in the data frame"
             )
-            self._sample_ids = self.df[self.sample_id_col_name].sort_values().tolist()
+            self._sample_ids = list(
+                self.df.sort_values(self.sample_id_col_name)[self.sample_id_col_name]
+            )
 
         return self._sample_ids
 
