@@ -173,56 +173,143 @@ def count_common_loci(
              and (2) symmetric matrix counting total alleles at common loci for pairs
     """
 
-    _df = df.copy()
+    if algorithm == "tanabe":
+        allele_presence = df.copy()
 
-    # create indicator before pivoting into a sparse array
-    _df["present"] = True
+        # create indicator before pivoting into a sparse array
+        allele_presence["present"] = True
 
-    if sample_ids is not None:
-        # ensure _df is pivoted using the provided order of sample IDs
-        _df[sample_id_col_name] = pd.Categorical(
-            _df[sample_id_col_name], categories=sample_ids, ordered=True
+        if sample_ids is not None:
+            # ensure _df is pivoted using the provided order of sample IDs
+            allele_presence[sample_id_col_name] = pd.Categorical(
+                allele_presence[sample_id_col_name], categories=sample_ids, ordered=True
+            )
+
+        # pivot into wide data frame counting alleles observed at each locus
+        with warnings.catch_warnings():
+            warnings.simplefilter(action="ignore", category=FutureWarning)
+            allele_presence = allele_presence.pivot_table(
+                values="present",
+                index=sample_id_col_name,
+                columns=locus_col_name,
+                aggfunc=np.sum,  # pyright: ignore
+            )
+
+        if len(allele_presence) == 0:
+            # this might happen if intial _df has no rows
+            zeros = np.zeros((len(sample_ids), len(sample_ids)), dtype=np.uint16)
+            return zeros, zeros
+
+        # ensure pivot has a row for every sample ID
+        allele_presence = allele_presence.reindex(index=sample_ids, fill_value=0)
+        n_alleles_at_locus = np.array(allele_presence)
+
+        # Minkowski addition gives us the pairwise sums of the rows
+        x = (n_alleles_at_locus[:, None] + n_alleles_at_locus).reshape(
+            -1, n_alleles_at_locus.shape[1]
         )
 
-    # pivot into wide data frame counting alleles observed at each locus
-    with warnings.catch_warnings():
-        warnings.simplefilter(action="ignore", category=FutureWarning)
-        _df = _df.pivot_table(
-            values="present",
-            index=sample_id_col_name,
-            columns=locus_col_name,
-            aggfunc=np.sum,  # pyright: ignore
+        # construct another matrix of the same shape, but this time use 0/1 to indicate
+        # which loci are present in both profiles for each pair
+        has_alleles_at_locus = n_alleles_at_locus.copy()
+        has_alleles_at_locus[has_alleles_at_locus > 0] = 1
+        xz = (has_alleles_at_locus[:, None] * has_alleles_at_locus).reshape(
+            -1, has_alleles_at_locus.shape[1]
+        )
+        n_common_loci = np.sum(xz, axis=1).reshape(
+            (has_alleles_at_locus.shape[0], has_alleles_at_locus.shape[0])
         )
 
-    if len(_df) == 0:
-        # this might happen if intial _df has no rows
-        zeros = np.zeros((len(sample_ids), len(sample_ids)), dtype=np.uint16)
-        return zeros, zeros
+        # sum the number of alleles in each pair, but only at loci where both profiles
+        # had allele data
+        nz_pair_combs = x * xz  # element-wise
+        n_total_alleles = np.sum(nz_pair_combs, axis=1).reshape(
+            (has_alleles_at_locus.shape[0], has_alleles_at_locus.shape[0])
+        )
 
-    # ensure pivot has a row for every sample ID
-    _df = _df.reindex(index=sample_ids, fill_value=0)
+        n_matching_alleles = count_matching_alleles(
+            df, sample_id_col_name, locus_col_name, allele_col_name, sample_ids
+        )
 
-    # Minkowski addition gives us the pairwise sums of the rows
-    m = np.array(_df)
-    x = (m[:, None] + m).reshape(-1, m.shape[1])
+        scores = np.divide(
+            2 * n_matching_alleles.astype(np.float64),
+            n_total_alleles.astype(np.float64),
+            out=np.zeros_like(n_matching_alleles, dtype=np.float64),
+            where=n_total_alleles != 0,
+            dtype=np.float64,
+        )
 
-    # construct another matrix of the same shape, but this time use 0/1 to indicate
-    # which loci are present in both profiles for each pair
-    m[m > 0] = 1
-    xz = (m[:, None] * m).reshape(-1, m.shape[1])
-    common_loci = np.sum(xz, axis=1).reshape((m.shape[0], m.shape[0]))
+    else:
+        assert reference_sample_ids is not None, (
+            "reference_sample_ids must be provided for masters_vs_reference mode"
+        )
 
-    # sum the number of alleles in each pair, but only at loci where both profiles
-    # had allele data
-    nz_pair_combs = x * xz  # element-wise
-    total_common_alleles = np.sum(nz_pair_combs, axis=1).reshape(
-        (m.shape[0], m.shape[0])
-    )
+        allele_presence = df.copy()
 
-    return common_loci, total_common_alleles
+        # create indicator before pivoting into a sparse array
+        allele_presence["present"] = True
+
+        if sample_ids is not None:
+            # ensure _df is pivoted using the provided order of sample IDs
+            allele_presence[sample_id_col_name] = pd.Categorical(
+                allele_presence[sample_id_col_name], categories=sample_ids, ordered=True
+            )
+
+        # pivot into wide data frame indicating presence of each allele counts at each locus
+        with warnings.catch_warnings():
+            warnings.simplefilter(action="ignore", category=FutureWarning)
+            allele_presence = allele_presence.pivot(
+                values="present",
+                index=[locus_col_name, allele_col_name],
+                columns=sample_id_col_name,
+            ).notna()
+
+        if len(allele_presence) == 0:
+            # this might happen if intial _df has no rows
+            return None  # TODO
+
+        # ensure pivot has a column for every sample ID
+        allele_presence = allele_presence.reindex(columns=sample_ids, fill_value=False)
+        idx_is_ref = allele_presence.columns.isin(reference_sample_ids)
+
+        base_int_arr = np.ma.masked_all(
+            (idx_is_ref.shape[0], idx_is_ref.shape[0]), dtype=np.int8
+        )
+        base_float_arr = np.ma.masked_all(
+            (idx_is_ref.shape[0], idx_is_ref.shape[0]), dtype=np.float64
+        )
+
+        x = sparse.csc_array(allele_presence, dtype=np.uint16).todense()
+
+        cov_full = x.T.dot(x)
+
+        n_shared_alleles = base_int_arr.copy()
+        n_shared_alleles[np.ix_(~idx_is_ref, idx_is_ref)] = cov_full[
+            np.ix_(~idx_is_ref, idx_is_ref)
+        ]
+
+        n_ref_alleles_vec = cov_full[idx_is_ref, idx_is_ref]
+        n_ref_alleles = base_int_arr.copy()
+        n_ref_alleles[~idx_is_ref, :] = n_ref_alleles_vec[:, None]
+
+        scores = n_shared_alleles / n_ref_alleles
+
+        # b vs a    4 shared alleles, 4 ref loci, 6 ref alleles
+        # b vs c    5 shared alleles, 6 ref loci, 7 ref alleles
+        # d vs a    0 shared alleles, 4 ref loci, 6 ref alleles
+        # d vs c    0 shared alleles, 6 ref loci, 7 ref alleles
+
+        locus_counts = allele_presence.astype(int).groupby(level="locus").any()
+        n_alleles_at_locus = np.array(locus_counts)
+
+        n_ref_loci_vec = n_alleles_at_locus.sum(axis=0)[idx_is_ref]
+        n_ref_loci = base_int_arr.copy()
+        n_ref_loci[~idx_is_ref, :] = n_ref_loci_vec[:, None]
+
+    return n_common_loci, scores
 
 
-def compute_tanabe_scores(
+def compute_tanabe_scores2(
     n_matching_alleles: np.ndarray, n_total_alleles: np.ndarray
 ) -> np.ndarray:
     """
