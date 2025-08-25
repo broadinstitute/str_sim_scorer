@@ -286,7 +286,7 @@ def compute_tanabe_scores(
 
         if len(allele_presence) == 0:
             # this might happen if intial _df has no rows
-            return None  # TODO
+            return base_int_arr, base_float_arr
 
         # ensure pivot has a column for every sample ID
         allele_presence = allele_presence.reindex(columns=sample_ids, fill_value=False)

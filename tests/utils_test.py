@@ -435,8 +435,8 @@ class TestTanabeScore:
         )
 
         expected_n_loci_used = np.ma.array(
-            [[0, 0], [0, 0]],
-            mask=[[True, True], [True, True]],
+            [[1, 1], [1, 1]],
+            mask=[[False, False], [False, False]],
             dtype=np.int8,
         )
 
@@ -511,6 +511,77 @@ class TestTanabeScore:
 
         expected_scores = np.ma.array(
             [[0, 0], [0.5, 0]],
+            mask=[[True, True], [False, True]],
+            dtype=np.float64,
+        )
+
+        assert_masked_arrays_equal(observed_n_loci_used, expected_n_loci_used)
+        assert_masked_arrays_equal(observed_scores, expected_scores)
+
+    def test_compute_vs_references_half_overlap_converse(self):
+        alleles = pd.DataFrame(
+            [
+                {"id": "a", "locus": "csf1po", "allele": "11"},
+                {"id": "a", "locus": "csf1po", "allele": "12"},
+                {"id": "b", "locus": "csf1po", "allele": "12"},
+            ],
+            dtype="category",
+        )
+
+        observed_n_loci_used, observed_scores = compute_tanabe_scores(
+            alleles,
+            algorithm="masters_vs_reference",
+            sample_id_col_name="id",
+            locus_col_name="locus",
+            allele_col_name="allele",
+            sample_ids=["a", "b"],
+            reference_sample_ids=["b"],
+        )
+
+        expected_n_loci_used = np.ma.array(
+            [[0, 1], [0, 1]],
+            mask=[[True, False], [True, False]],
+            dtype=np.int8,
+        )
+
+        expected_scores = np.ma.array(
+            [[0, 1.0], [0, 0]],
+            mask=[[True, False], [True, True]],
+            dtype=np.float64,
+        )
+
+        assert_masked_arrays_equal(observed_n_loci_used, expected_n_loci_used)
+        assert_masked_arrays_equal(observed_scores, expected_scores)
+
+    def test_compute_vs_references_full_allele_overlap(self):
+        alleles = pd.DataFrame(
+            [
+                {"id": "a", "locus": "csf1po", "allele": "12"},
+                {"id": "b", "locus": "csf1po", "allele": "12"},
+                {"id": "a", "locus": "fga", "allele": "8"},
+                {"id": "b", "locus": "fga", "allele": "8"},
+            ],
+            dtype="category",
+        )
+
+        observed_n_loci_used, observed_scores = compute_tanabe_scores(
+            alleles,
+            algorithm="masters_vs_reference",
+            sample_id_col_name="id",
+            locus_col_name="locus",
+            allele_col_name="allele",
+            sample_ids=["a", "b"],
+            reference_sample_ids=["a"],
+        )
+
+        expected_n_loci_used = np.ma.array(
+            [[2, 0], [2, 0]],
+            mask=[[False, True], [False, True]],
+            dtype=np.int8,
+        )
+
+        expected_scores = np.ma.array(
+            [[0, 0], [1.0, 0]],
             mask=[[True, True], [False, True]],
             dtype=np.float64,
         )
