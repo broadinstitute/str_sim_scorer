@@ -4,7 +4,7 @@ import logging
 import warnings
 from concurrent.futures import ThreadPoolExecutor
 from math import ceil
-from typing import List, Tuple
+from typing import Dict, List, Literal, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -152,11 +152,14 @@ def chunked_gram_matrix(x: sparse.csc_array, max_chunk_size: int) -> np.ndarray:
     return y
 
 
-def count_common_loci(
+def compute_tanabe_scores(
     df: pd.DataFrame,
+    algorithm: Literal["tanabe", "masters_vs_reference"],
     sample_id_col_name: str,
     locus_col_name: str,
+    allele_col_name: str,
     sample_ids: List[str],
+    reference_sample_ids: Optional[List[str]] = None,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """
     Given a long data frame with columns for ID (i.e. sample ID), STR locus name (e.g.
@@ -239,6 +242,8 @@ def count_common_loci(
             dtype=np.float64,
         )
 
+        return n_common_loci, scores
+
     else:
         assert reference_sample_ids is not None, (
             "reference_sample_ids must be provided for masters_vs_reference mode"
@@ -290,23 +295,18 @@ def count_common_loci(
 
         n_ref_alleles_vec = cov_full[idx_is_ref, idx_is_ref]
         n_ref_alleles = base_int_arr.copy()
-        n_ref_alleles[~idx_is_ref, :] = n_ref_alleles_vec[:, None]
+        n_ref_alleles[:, idx_is_ref] = n_ref_alleles_vec[None, :]
 
         scores = n_shared_alleles / n_ref_alleles
-
-        # b vs a    4 shared alleles, 4 ref loci, 6 ref alleles
-        # b vs c    5 shared alleles, 6 ref loci, 7 ref alleles
-        # d vs a    0 shared alleles, 4 ref loci, 6 ref alleles
-        # d vs c    0 shared alleles, 6 ref loci, 7 ref alleles
 
         locus_counts = allele_presence.astype(int).groupby(level="locus").any()
         n_alleles_at_locus = np.array(locus_counts)
 
         n_ref_loci_vec = n_alleles_at_locus.sum(axis=0)[idx_is_ref]
         n_ref_loci = base_int_arr.copy()
-        n_ref_loci[~idx_is_ref, :] = n_ref_loci_vec[:, None]
+        n_ref_loci[:, idx_is_ref] = n_ref_loci_vec[None, :]
 
-    return n_common_loci, scores
+        return n_ref_loci, scores
 
 
 def compute_tanabe_scores2(

@@ -6,7 +6,6 @@ import pandas as pd
 from str_sim_scorer.utils import (
     collect_alleles,
     compute_tanabe_scores,
-    count_common_loci,
     count_matching_alleles,
     scores_array_to_df,
 )
@@ -159,7 +158,7 @@ class TestCountSharedAlleles:
 
 
 class TestCountCommonLoci:
-    def test_count_common_loci(self):
+    def test_count_common_loci_(self):
         alleles = pd.DataFrame(
             [
                 # partial overlaps
@@ -194,14 +193,15 @@ class TestCountCommonLoci:
             dtype="category",
         )
 
-        common_loci, n_total_alleles = count_common_loci(
+        observed = count_common_loci(
             alleles,
+            algorithm="tanabe",
             sample_id_col_name="id",
             locus_col_name="locus",
             sample_ids=["a", "b", "c", "d"],
         )
 
-        expected_common_loci = np.array(
+        expected_n_common_loci = np.array(
             [
                 [4, 4, 4, 0],
                 [4, 5, 5, 0],
@@ -210,6 +210,9 @@ class TestCountCommonLoci:
             ],
             dtype=np.uint16,
         )
+
+        expected_n_query_alleles = np.array([6, 0, 0, 1], dtype=np.uint16)
+        expected_n_reference_alleles = np.array([0, 7, 7, 0], dtype=np.uint16)
 
         expected_n_total_alleles = np.array(
             [
@@ -221,8 +224,16 @@ class TestCountCommonLoci:
             dtype=np.uint16,
         )
 
-        np.testing.assert_array_equal(common_loci, expected_common_loci)
-        np.testing.assert_array_equal(n_total_alleles, expected_n_total_alleles)
+        np.testing.assert_array_equal(observed["n_common_loci"], expected_n_common_loci)
+        np.testing.assert_array_equal(
+            observed["n_query_alleles"], expected_n_query_alleles
+        )
+        np.testing.assert_array_equal(
+            observed["n_reference_alleles"], expected_n_reference_alleles
+        )
+        np.testing.assert_array_equal(
+            observed["n_total_alleles"], expected_n_total_alleles
+        )
 
 
 class TestTanabeScore:
@@ -261,24 +272,26 @@ class TestTanabeScore:
             dtype="category",
         )
 
-        matching_alleles = count_matching_alleles(
+        observed_n_common_loci, observed_scores = compute_tanabe_scores(
             alleles,
+            algorithm="tanabe",
             sample_id_col_name="id",
             locus_col_name="locus",
             allele_col_name="allele",
             sample_ids=["a", "b", "c", "d"],
         )
 
-        common_loci, n_total_alleles = count_common_loci(
-            alleles,
-            sample_id_col_name="id",
-            locus_col_name="locus",
-            sample_ids=["a", "b", "c", "d"],
+        expected_n_common_loci = np.array(
+            [
+                [4, 4, 4, 0],
+                [4, 5, 5, 0],
+                [4, 5, 6, 0],
+                [0, 0, 0, 1],
+            ],
+            dtype=np.float64,
         )
 
-        observed = compute_tanabe_scores(matching_alleles, n_total_alleles)
-
-        expected = np.array(
+        expected_scores = np.array(
             [
                 [1, 8 / 12, 6 / 11, 0],
                 [8 / 12, 1, 10 / 13, 0],
@@ -288,7 +301,88 @@ class TestTanabeScore:
             dtype=np.float64,
         )
 
-        np.testing.assert_array_equal(observed, expected)
+        np.testing.assert_array_equal(observed_n_common_loci, expected_n_common_loci)
+        np.testing.assert_array_equal(observed_scores, expected_scores)
+
+    def test_compute_reference_score(self):
+        alleles = pd.DataFrame(
+            [
+                # partial overlaps
+                {"id": "a", "locus": "csf1po", "allele": "11"},
+                {"id": "a", "locus": "csf1po", "allele": "12"},
+                {"id": "b", "locus": "csf1po", "allele": "12"},
+                {"id": "b", "locus": "csf1po", "allele": "9"},
+                {"id": "c", "locus": "csf1po", "allele": "9"},
+                # overlap, but no allele for "a"
+                {"id": "b", "locus": "d13s317", "allele": "7.1"},
+                {"id": "c", "locus": "d13s317", "allele": "7.1"},
+                # perfect overlap
+                {"id": "a", "locus": "fga", "allele": "8"},
+                {"id": "b", "locus": "fga", "allele": "8"},
+                {"id": "c", "locus": "fga", "allele": "8"},
+                # singular observation
+                {"id": "c", "locus": "penta_d", "allele": "12"},
+                # no overlap
+                {"id": "a", "locus": "penta_e", "allele": "5"},
+                {"id": "b", "locus": "penta_e", "allele": "5.1"},
+                {"id": "c", "locus": "penta_e", "allele": "5.2"},
+                # perfect multi-allelic overlap
+                {"id": "a", "locus": "tpox", "allele": "10"},
+                {"id": "a", "locus": "tpox", "allele": "12"},
+                {"id": "b", "locus": "tpox", "allele": "10"},
+                {"id": "b", "locus": "tpox", "allele": "12"},
+                {"id": "c", "locus": "tpox", "allele": "10"},
+                {"id": "c", "locus": "tpox", "allele": "12"},
+                # profile sharing no alleles with others
+                {"id": "d", "locus": "d7s820", "allele": "15"},
+            ],
+            dtype="category",
+        )
+
+        observed_n_common_loci, observed_scores = compute_tanabe_scores(
+            alleles,
+            algorithm="masters_vs_reference",
+            sample_id_col_name="id",
+            locus_col_name="locus",
+            allele_col_name="allele",
+            sample_ids=["a", "b", "c", "d"],
+            reference_sample_ids=["a", "c"],
+        )
+
+        expected_n_common_loci = np.ma.array(
+            [
+                [4, 0, 6, 0],
+                [4, 0, 6, 0],
+                [4, 0, 6, 0],
+                [4, 0, 6, 0],
+            ],
+            mask=[
+                [False, True, False, True],
+                [False, True, False, True],
+                [False, True, False, True],
+                [False, True, False, True],
+            ],
+            dtype=np.int8,
+        )
+
+        expected_scores = np.ma.array(
+            [
+                [0, 0, 0, 0],
+                [4 / 6, 0, 5 / 7, 0],
+                [0, 0, 0, 0],
+                [0 / 6, 0, 0 / 7, 0],
+            ],
+            mask=[
+                [True, True, True, True],
+                [False, True, False, True],
+                [True, True, True, True],
+                [False, True, False, True],
+            ],
+            dtype=np.float64,
+        )
+
+        np.testing.assert_array_equal(observed_n_common_loci, expected_n_common_loci)
+        np.testing.assert_array_equal(observed_scores, expected_scores)
 
 
 class TestScoresToDataFrame:
@@ -337,7 +431,7 @@ class TestScoresToDataFrame:
             sample_ids=["a", "b", "c", "d"],
         )
 
-        n_common_loci, n_total_alleles = count_common_loci(
+        n_n_common_loci, n_total_alleles = count_common_loci(
             alleles,
             sample_id_col_name="id",
             locus_col_name="locus",
@@ -470,7 +564,7 @@ class TestScoresToDataFrame:
             sample_ids=["a", "b", "c", "d"],
         )
 
-        n_common_loci, n_total_alleles = count_common_loci(
+        n_n_common_loci, n_total_alleles = count_common_loci(
             alleles,
             sample_id_col_name="id",
             locus_col_name="locus",
