@@ -9,6 +9,7 @@ from str_sim_scorer.utils import (
     count_matching_alleles,
     scores_array_to_df,
 )
+from tests.test_utils import assert_masked_arrays_equal
 
 
 class TestCollectAlleles:
@@ -154,7 +155,7 @@ class TestCountSharedAlleles:
             dtype=np.uint16,
         )
 
-        np.testing.assert_array_equal(observed, expected)
+        np.testing.assert_equal(observed, expected)
 
 
 class TestCountCommonLoci:
@@ -201,7 +202,7 @@ class TestCountCommonLoci:
             sample_ids=["a", "b", "c", "d"],
         )
 
-        expected_n_common_loci = np.array(
+        expected_n_loci_used = np.array(
             [
                 [4, 4, 4, 0],
                 [4, 5, 5, 0],
@@ -224,16 +225,12 @@ class TestCountCommonLoci:
             dtype=np.uint16,
         )
 
-        np.testing.assert_array_equal(observed["n_common_loci"], expected_n_common_loci)
-        np.testing.assert_array_equal(
-            observed["n_query_alleles"], expected_n_query_alleles
-        )
-        np.testing.assert_array_equal(
+        np.testing.assert_equal(observed["n_loci_used"], expected_n_loci_used)
+        np.testing.assert_equal(observed["n_query_alleles"], expected_n_query_alleles)
+        np.testing.assert_equal(
             observed["n_reference_alleles"], expected_n_reference_alleles
         )
-        np.testing.assert_array_equal(
-            observed["n_total_alleles"], expected_n_total_alleles
-        )
+        np.testing.assert_equal(observed["n_total_alleles"], expected_n_total_alleles)
 
 
 class TestTanabeScore:
@@ -272,7 +269,7 @@ class TestTanabeScore:
             dtype="category",
         )
 
-        observed_n_common_loci, observed_scores = compute_tanabe_scores(
+        observed_n_loci_used, observed_scores = compute_tanabe_scores(
             alleles,
             algorithm="tanabe",
             sample_id_col_name="id",
@@ -281,7 +278,7 @@ class TestTanabeScore:
             sample_ids=["a", "b", "c", "d"],
         )
 
-        expected_n_common_loci = np.array(
+        expected_n_loci_used = np.array(
             [
                 [4, 4, 4, 0],
                 [4, 5, 5, 0],
@@ -301,8 +298,8 @@ class TestTanabeScore:
             dtype=np.float64,
         )
 
-        np.testing.assert_array_equal(observed_n_common_loci, expected_n_common_loci)
-        np.testing.assert_array_equal(observed_scores, expected_scores)
+        np.testing.assert_equal(observed_n_loci_used, expected_n_loci_used)
+        np.testing.assert_equal(observed_scores, expected_scores)
 
     def test_compute_reference_score(self):
         alleles = pd.DataFrame(
@@ -339,7 +336,7 @@ class TestTanabeScore:
             dtype="category",
         )
 
-        observed_n_common_loci, observed_scores = compute_tanabe_scores(
+        observed_n_loci_used, observed_scores = compute_tanabe_scores(
             alleles,
             algorithm="masters_vs_reference",
             sample_id_col_name="id",
@@ -349,7 +346,7 @@ class TestTanabeScore:
             reference_sample_ids=["a", "c"],
         )
 
-        expected_n_common_loci = np.ma.array(
+        expected_n_loci_used = np.ma.array(
             [
                 [4, 0, 6, 0],
                 [4, 0, 6, 0],
@@ -381,8 +378,145 @@ class TestTanabeScore:
             dtype=np.float64,
         )
 
-        np.testing.assert_array_equal(observed_n_common_loci, expected_n_common_loci)
-        np.testing.assert_array_equal(observed_scores, expected_scores)
+        assert_masked_arrays_equal(observed_n_loci_used, expected_n_loci_used)
+        assert_masked_arrays_equal(observed_scores, expected_scores)
+
+    def test_compute_no_references(self):
+        alleles = pd.DataFrame(
+            [
+                {"id": "a", "locus": "csf1po", "allele": "11"},
+                {"id": "b", "locus": "csf1po", "allele": "12"},
+            ],
+            dtype="category",
+        )
+
+        observed_n_loci_used, observed_scores = compute_tanabe_scores(
+            alleles,
+            algorithm="masters_vs_reference",
+            sample_id_col_name="id",
+            locus_col_name="locus",
+            allele_col_name="allele",
+            sample_ids=["a", "b"],
+            reference_sample_ids=[],
+        )
+
+        expected_n_loci_used = np.ma.array(
+            [[0, 0], [0, 0]],
+            mask=[[True, True], [True, True]],
+            dtype=np.int8,
+        )
+
+        expected_scores = np.ma.array(
+            [[0, 0], [0, 0]],
+            mask=[[True, True], [True, True]],
+            dtype=np.float64,
+        )
+
+        assert_masked_arrays_equal(observed_n_loci_used, expected_n_loci_used)
+        assert_masked_arrays_equal(observed_scores, expected_scores)
+
+    def test_compute_both_references(self):
+        alleles = pd.DataFrame(
+            [
+                {"id": "a", "locus": "csf1po", "allele": "11"},
+                {"id": "b", "locus": "csf1po", "allele": "12"},
+            ],
+            dtype="category",
+        )
+
+        observed_n_loci_used, observed_scores = compute_tanabe_scores(
+            alleles,
+            algorithm="masters_vs_reference",
+            sample_id_col_name="id",
+            locus_col_name="locus",
+            allele_col_name="allele",
+            sample_ids=["a", "b"],
+            reference_sample_ids=["a", "b"],
+        )
+
+        expected_n_loci_used = np.ma.array(
+            [[0, 0], [0, 0]],
+            mask=[[True, True], [True, True]],
+            dtype=np.int8,
+        )
+
+        expected_scores = np.ma.array(
+            [[0, 0], [0, 0]],
+            mask=[[True, True], [True, True]],
+            dtype=np.float64,
+        )
+
+        assert_masked_arrays_equal(observed_n_loci_used, expected_n_loci_used)
+        assert_masked_arrays_equal(observed_scores, expected_scores)
+
+    def test_compute_vs_references_no_allele_overlap(self):
+        alleles = pd.DataFrame(
+            [
+                {"id": "a", "locus": "csf1po", "allele": "11"},
+                {"id": "b", "locus": "csf1po", "allele": "12"},
+            ],
+            dtype="category",
+        )
+
+        observed_n_loci_used, observed_scores = compute_tanabe_scores(
+            alleles,
+            algorithm="masters_vs_reference",
+            sample_id_col_name="id",
+            locus_col_name="locus",
+            allele_col_name="allele",
+            sample_ids=["a", "b"],
+            reference_sample_ids=["a"],
+        )
+
+        expected_n_loci_used = np.ma.array(
+            [[1, 0], [1, 0]],
+            mask=[[False, True], [False, True]],
+            dtype=np.int8,
+        )
+
+        expected_scores = np.ma.array(
+            [[0, 0], [0, 0]],
+            mask=[[True, True], [False, True]],
+            dtype=np.float64,
+        )
+
+        assert_masked_arrays_equal(observed_n_loci_used, expected_n_loci_used)
+        assert_masked_arrays_equal(observed_scores, expected_scores)
+
+    def test_compute_vs_references_half_overlap(self):
+        alleles = pd.DataFrame(
+            [
+                {"id": "a", "locus": "csf1po", "allele": "11"},
+                {"id": "a", "locus": "csf1po", "allele": "12"},
+                {"id": "b", "locus": "csf1po", "allele": "12"},
+            ],
+            dtype="category",
+        )
+
+        observed_n_loci_used, observed_scores = compute_tanabe_scores(
+            alleles,
+            algorithm="masters_vs_reference",
+            sample_id_col_name="id",
+            locus_col_name="locus",
+            allele_col_name="allele",
+            sample_ids=["a", "b"],
+            reference_sample_ids=["a"],
+        )
+
+        expected_n_loci_used = np.ma.array(
+            [[1, 0], [1, 0]],
+            mask=[[False, True], [False, True]],
+            dtype=np.int8,
+        )
+
+        expected_scores = np.ma.array(
+            [[0, 0], [0.5, 0]],
+            mask=[[True, True], [False, True]],
+            dtype=np.float64,
+        )
+
+        assert_masked_arrays_equal(observed_n_loci_used, expected_n_loci_used)
+        assert_masked_arrays_equal(observed_scores, expected_scores)
 
 
 class TestScoresToDataFrame:
@@ -431,7 +565,7 @@ class TestScoresToDataFrame:
             sample_ids=["a", "b", "c", "d"],
         )
 
-        n_n_common_loci, n_total_alleles = count_common_loci(
+        n_n_loci_used, n_total_alleles = count_common_loci(
             alleles,
             sample_id_col_name="id",
             locus_col_name="locus",
@@ -443,7 +577,7 @@ class TestScoresToDataFrame:
         observed = scores_array_to_df(
             sample_id_col_name="id",
             sample_ids=sample_ids,
-            n_common_loci=n_common_loci,
+            n_loci_used=n_loci_used,
             n_matching_alleles=n_matching_alleles,
             n_total_alleles=n_total_alleles,
             tanabe_scores=tanabe_scores,
@@ -455,7 +589,7 @@ class TestScoresToDataFrame:
                 {
                     "id1": "a",
                     "id2": "b",
-                    "n_common_loci": 4,
+                    "n_loci_used": 4,
                     "n_matching_alleles": 4,
                     "n_total_alleles": 12,
                     "tanabe_score": 8 / 12,
@@ -463,7 +597,7 @@ class TestScoresToDataFrame:
                 {
                     "id1": "a",
                     "id2": "c",
-                    "n_common_loci": 4,
+                    "n_loci_used": 4,
                     "n_matching_alleles": 3,
                     "n_total_alleles": 11,
                     "tanabe_score": 6 / 11,
@@ -471,7 +605,7 @@ class TestScoresToDataFrame:
                 {
                     "id1": "a",
                     "id2": "d",
-                    "n_common_loci": 0,
+                    "n_loci_used": 0,
                     "n_matching_alleles": 0,
                     "n_total_alleles": 0,
                     "tanabe_score": 0,
@@ -479,7 +613,7 @@ class TestScoresToDataFrame:
                 {
                     "id1": "b",
                     "id2": "c",
-                    "n_common_loci": 5,
+                    "n_loci_used": 5,
                     "n_matching_alleles": 5,
                     "n_total_alleles": 13,
                     "tanabe_score": 10 / 13,
@@ -487,7 +621,7 @@ class TestScoresToDataFrame:
                 {
                     "id1": "b",
                     "id2": "d",
-                    "n_common_loci": 0,
+                    "n_loci_used": 0,
                     "n_matching_alleles": 0,
                     "n_total_alleles": 0,
                     "tanabe_score": 0,
@@ -495,7 +629,7 @@ class TestScoresToDataFrame:
                 {
                     "id1": "c",
                     "id2": "d",
-                    "n_common_loci": 0,
+                    "n_loci_used": 0,
                     "n_matching_alleles": 0,
                     "n_total_alleles": 0,
                     "tanabe_score": 0,
@@ -503,7 +637,7 @@ class TestScoresToDataFrame:
             ]
         ).astype(
             {
-                "n_common_loci": "uint16",
+                "n_loci_used": "uint16",
                 "n_matching_alleles": "uint16",
                 "n_total_alleles": "uint16",
                 "tanabe_score": "float64",
@@ -564,7 +698,7 @@ class TestScoresToDataFrame:
             sample_ids=["a", "b", "c", "d"],
         )
 
-        n_n_common_loci, n_total_alleles = count_common_loci(
+        n_n_loci_used, n_total_alleles = count_common_loci(
             alleles,
             sample_id_col_name="id",
             locus_col_name="locus",
@@ -576,7 +710,7 @@ class TestScoresToDataFrame:
         observed = scores_array_to_df(
             sample_id_col_name="id",
             sample_ids=sample_ids,
-            n_common_loci=n_common_loci,
+            n_loci_used=n_loci_used,
             n_matching_alleles=n_matching_alleles,
             n_total_alleles=n_total_alleles,
             tanabe_scores=tanabe_scores,
@@ -588,7 +722,7 @@ class TestScoresToDataFrame:
                 {
                     "id1": "a",
                     "id2": "b",
-                    "n_common_loci": 4,
+                    "n_loci_used": 4,
                     "n_matching_alleles": 4,
                     "n_total_alleles": 12,
                     "tanabe_score": 8 / 12,
@@ -596,7 +730,7 @@ class TestScoresToDataFrame:
                 {
                     "id1": "a",
                     "id2": "c",
-                    "n_common_loci": 4,
+                    "n_loci_used": 4,
                     "n_matching_alleles": 3,
                     "n_total_alleles": 11,
                     "tanabe_score": 6 / 11,
@@ -604,7 +738,7 @@ class TestScoresToDataFrame:
                 {
                     "id1": "a",
                     "id2": "d",
-                    "n_common_loci": 0,
+                    "n_loci_used": 0,
                     "n_matching_alleles": 0,
                     "n_total_alleles": 0,
                     "tanabe_score": 0,
@@ -612,7 +746,7 @@ class TestScoresToDataFrame:
                 {
                     "id1": "b",
                     "id2": "c",
-                    "n_common_loci": 5,
+                    "n_loci_used": 5,
                     "n_matching_alleles": 5,
                     "n_total_alleles": 13,
                     "tanabe_score": 10 / 13,
@@ -620,7 +754,7 @@ class TestScoresToDataFrame:
                 {
                     "id1": "b",
                     "id2": "d",
-                    "n_common_loci": 0,
+                    "n_loci_used": 0,
                     "n_matching_alleles": 0,
                     "n_total_alleles": 0,
                     "tanabe_score": 0,
@@ -628,7 +762,7 @@ class TestScoresToDataFrame:
                 {
                     "id1": "c",
                     "id2": "d",
-                    "n_common_loci": 0,
+                    "n_loci_used": 0,
                     "n_matching_alleles": 0,
                     "n_total_alleles": 0,
                     "tanabe_score": 0,
@@ -636,7 +770,7 @@ class TestScoresToDataFrame:
                 {
                     "id1": "d",
                     "id2": "c",
-                    "n_common_loci": 0,
+                    "n_loci_used": 0,
                     "n_matching_alleles": 0,
                     "n_total_alleles": 0,
                     "tanabe_score": 0,
@@ -644,7 +778,7 @@ class TestScoresToDataFrame:
                 {
                     "id1": "d",
                     "id2": "b",
-                    "n_common_loci": 0,
+                    "n_loci_used": 0,
                     "n_matching_alleles": 0,
                     "n_total_alleles": 0,
                     "tanabe_score": 0,
@@ -652,7 +786,7 @@ class TestScoresToDataFrame:
                 {
                     "id1": "c",
                     "id2": "b",
-                    "n_common_loci": 5,
+                    "n_loci_used": 5,
                     "n_matching_alleles": 5,
                     "n_total_alleles": 13,
                     "tanabe_score": 10 / 13,
@@ -660,7 +794,7 @@ class TestScoresToDataFrame:
                 {
                     "id1": "d",
                     "id2": "a",
-                    "n_common_loci": 0,
+                    "n_loci_used": 0,
                     "n_matching_alleles": 0,
                     "n_total_alleles": 0,
                     "tanabe_score": 0,
@@ -668,7 +802,7 @@ class TestScoresToDataFrame:
                 {
                     "id1": "c",
                     "id2": "a",
-                    "n_common_loci": 4,
+                    "n_loci_used": 4,
                     "n_matching_alleles": 3,
                     "n_total_alleles": 11,
                     "tanabe_score": 6 / 11,
@@ -676,7 +810,7 @@ class TestScoresToDataFrame:
                 {
                     "id1": "b",
                     "id2": "a",
-                    "n_common_loci": 4,
+                    "n_loci_used": 4,
                     "n_matching_alleles": 4,
                     "n_total_alleles": 12,
                     "tanabe_score": 8 / 12,
@@ -684,7 +818,7 @@ class TestScoresToDataFrame:
             ]
         ).astype(
             {
-                "n_common_loci": "uint16",
+                "n_loci_used": "uint16",
                 "n_matching_alleles": "uint16",
                 "n_total_alleles": "uint16",
                 "tanabe_score": "float64",

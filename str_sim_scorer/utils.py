@@ -4,7 +4,7 @@ import logging
 import warnings
 from concurrent.futures import ThreadPoolExecutor
 from math import ceil
-from typing import Dict, List, Literal, Optional, Tuple
+from typing import Dict, List, Literal, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -160,7 +160,9 @@ def compute_tanabe_scores(
     allele_col_name: str,
     sample_ids: List[str],
     reference_sample_ids: Optional[List[str]] = None,
-) -> Tuple[np.ndarray, np.ndarray]:
+) -> Union[
+    Tuple[np.ndarray, np.ndarray], Tuple[np.ma.masked_array, np.ma.masked_array]
+]:
     """
     Given a long data frame with columns for ID (i.e. sample ID), STR locus name (e.g.
     "tpox"), and count of a single allele (e.g. "11.1"), construct symmetric numpy
@@ -219,7 +221,7 @@ def compute_tanabe_scores(
         xz = (has_alleles_at_locus[:, None] * has_alleles_at_locus).reshape(
             -1, has_alleles_at_locus.shape[1]
         )
-        n_common_loci = np.sum(xz, axis=1).reshape(
+        n_loci_used = np.sum(xz, axis=1).reshape(
             (has_alleles_at_locus.shape[0], has_alleles_at_locus.shape[0])
         )
 
@@ -242,12 +244,25 @@ def compute_tanabe_scores(
             dtype=np.float64,
         )
 
-        return n_common_loci, scores
+        return n_loci_used, scores
 
     else:
         assert reference_sample_ids is not None, (
             "reference_sample_ids must be provided for masters_vs_reference mode"
         )
+
+        base_int_arr = np.ma.array(
+            np.full([len(sample_ids), len(sample_ids)], fill_value=0, dtype=np.int8),
+            mask=True,
+        )
+
+        base_float_arr = np.ma.array(
+            np.full([len(sample_ids), len(sample_ids)], fill_value=0, dtype=np.float64),
+            mask=True,
+        )
+
+        if len(reference_sample_ids) == 0:
+            return base_int_arr, base_float_arr
 
         allele_presence = df.copy()
 
@@ -277,13 +292,6 @@ def compute_tanabe_scores(
         allele_presence = allele_presence.reindex(columns=sample_ids, fill_value=False)
         idx_is_ref = allele_presence.columns.isin(reference_sample_ids)
 
-        base_int_arr = np.ma.masked_all(
-            (idx_is_ref.shape[0], idx_is_ref.shape[0]), dtype=np.int8
-        )
-        base_float_arr = np.ma.masked_all(
-            (idx_is_ref.shape[0], idx_is_ref.shape[0]), dtype=np.float64
-        )
-
         x = sparse.csc_array(allele_presence, dtype=np.uint16).todense()
 
         cov_full = x.T.dot(x)
@@ -302,11 +310,11 @@ def compute_tanabe_scores(
         locus_counts = allele_presence.astype(int).groupby(level="locus").any()
         n_alleles_at_locus = np.array(locus_counts)
 
-        n_ref_loci_vec = n_alleles_at_locus.sum(axis=0)[idx_is_ref]
-        n_ref_loci = base_int_arr.copy()
-        n_ref_loci[:, idx_is_ref] = n_ref_loci_vec[None, :]
+        n_loci_used_vec = n_alleles_at_locus.sum(axis=0)[idx_is_ref]
+        n_loci_used = base_int_arr.copy()
+        n_loci_used[:, idx_is_ref] = n_loci_used_vec[None, :]
 
-        return n_ref_loci, scores
+        return n_loci_used, scores
 
 
 def compute_tanabe_scores2(
@@ -338,7 +346,7 @@ def compute_tanabe_scores2(
 def scores_array_to_df(
     sample_id_col_name: str,
     sample_ids: List[str],
-    n_common_loci: np.ndarray,
+    n_loci_used: np.ndarray,
     n_matching_alleles: np.ndarray,
     n_total_alleles: np.ndarray,
     tanabe_scores: np.ndarray,
@@ -349,7 +357,7 @@ def scores_array_to_df(
 
     :param sample_id_col_name: name of column for sample IDs
     :param sample_ids: list of sample IDs corresponding to matrix rows/columns
-    :param n_common_loci: symmetric array from `count_common_loci` (common loci count)
+    :param n_loci_used: symmetric array from `count_common_loci` (common loci count)
     :param n_matching_alleles: symmetric array from `count_matching_alleles`
     :param n_total_alleles: symmetric array from `count_common_loci` (total alleles)
     :param tanabe_scores: symmetric array from `compute_tanabe_scores`
@@ -357,7 +365,7 @@ def scores_array_to_df(
     :return: DataFrame with columns ```[
         '{sample_id_col_name}1',
         '{sample_id_col_name}2',
-        'n_common_loci',
+        'n_loci_used',
         'n_matching_alleles',
         'n_total_alleles',
         'tanabe_score'
@@ -372,14 +380,14 @@ def scores_array_to_df(
         {
             f"{sample_id_col_name}1": sample_id1,
             f"{sample_id_col_name}2": sample_id2,
-            "n_common_loci": n_common_loci[i_upper, j_upper],
+            "n_loci_used": n_loci_used[i_upper, j_upper],
             "n_matching_alleles": n_matching_alleles[i_upper, j_upper],
             "n_total_alleles": n_total_alleles[i_upper, j_upper],
             "tanabe_score": tanabe_scores[i_upper, j_upper],
         }
     ).astype(
         {
-            "n_common_loci": "uint16",
+            "n_loci_used": "uint16",
             "n_matching_alleles": "uint16",
             "n_total_alleles": "uint16",
             "tanabe_score": "float64",

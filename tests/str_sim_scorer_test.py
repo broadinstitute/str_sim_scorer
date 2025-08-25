@@ -73,19 +73,19 @@ class TestStrSimScorer:
         )
 
         observed_sample_ids = scorer.sample_ids()
-        observed_n_common_loci = scorer.n_common_loci()
+        observed_n_loci_used = scorer.n_loci_used()
         observed_n_matching_alleles = scorer.n_matching_alleles()
         observed_total = scorer.n_total_alleles()
         observed_tanabe_scores = scorer.tanabe_scores(output="array")
 
         expected_samples_ids = ["a", "b"]
-        expected_n_common_loci = np.array([[6, 2], [2, 3]])
+        expected_n_loci_used = np.array([[6, 2], [2, 3]])
         expected_n_matching_alleles = np.array([[8, 1], [1, 6]])
         expected_n_total_alleles = np.array([[16, 8], [8, 12]])
         expected_tanabe_scores = np.array([[1.0, 0.25], [0.25, 1.0]])
 
         np.testing.assert_array_equal(observed_sample_ids, expected_samples_ids)
-        np.testing.assert_array_equal(observed_n_common_loci, expected_n_common_loci)
+        np.testing.assert_array_equal(observed_n_loci_used, expected_n_loci_used)
         np.testing.assert_array_equal(
             observed_n_matching_alleles, expected_n_matching_alleles
         )
@@ -156,19 +156,19 @@ class TestStrSimScorer:
         )
 
         observed_sample_ids = scorer.sample_ids()
-        observed_n_common_loci = scorer.n_common_loci()
+        observed_n_loci_used = scorer.n_loci_used()
         observed_n_matching_alleles = scorer.n_matching_alleles()
         observed_total = scorer.n_total_alleles()
         observed_tanabe_scores = scorer.tanabe_scores(output="array")
 
         expected_samples_ids = ["a", "b"]
-        expected_n_common_loci = np.array([[6, 0], [0, 0]])
+        expected_n_loci_used = np.array([[6, 0], [0, 0]])
         expected_n_matching_alleles = np.array([[8, 0], [0, 0]])
         expected_n_total_alleles = np.array([[16, 0], [0, 0]])
         expected_tanabe_scores = np.array([[1.0, 0], [0, 0.0]])
 
         np.testing.assert_array_equal(observed_sample_ids, expected_samples_ids)
-        np.testing.assert_array_equal(observed_n_common_loci, expected_n_common_loci)
+        np.testing.assert_array_equal(observed_n_loci_used, expected_n_loci_used)
         np.testing.assert_array_equal(
             observed_n_matching_alleles, expected_n_matching_alleles
         )
@@ -239,19 +239,19 @@ class TestStrSimScorer:
         )
 
         observed_sample_ids = scorer.sample_ids()
-        observed_n_common_loci = scorer.n_common_loci()
+        observed_n_loci_used = scorer.n_loci_used()
         observed_n_matching_alleles = scorer.n_matching_alleles()
         observed_total = scorer.n_total_alleles()
         observed_tanabe_scores = scorer.tanabe_scores(output="array")
 
         expected_samples_ids = ["a", "b"]
-        expected_n_common_loci = np.array([[0, 0], [0, 0]])
+        expected_n_loci_used = np.array([[0, 0], [0, 0]])
         expected_n_matching_alleles = np.array([[0, 0], [0, 0]])
         expected_n_total_alleles = np.array([[0, 0], [0, 0]])
         expected_tanabe_scores = np.array([[0, 0], [0, 0]])
 
         np.testing.assert_array_equal(observed_sample_ids, expected_samples_ids)
-        np.testing.assert_array_equal(observed_n_common_loci, expected_n_common_loci)
+        np.testing.assert_array_equal(observed_n_loci_used, expected_n_loci_used)
         np.testing.assert_array_equal(
             observed_n_matching_alleles, expected_n_matching_alleles
         )
@@ -329,7 +329,7 @@ class TestStrSimScorer:
                     "str_profile_id1": "a",
                     "str_profile_id2": "b",
                     # csf1po and d21s11 are common loci
-                    "n_common_loci": 2,
+                    "n_loci_used": 2,
                     # csf1po-12 is only shared allele
                     "n_matching_alleles": 1,
                     # csf1po*2+csf1po*2, d21s11+d21s11*3
@@ -340,7 +340,7 @@ class TestStrSimScorer:
             ]
         ).astype(
             {
-                "n_common_loci": "uint16",
+                "n_loci_used": "uint16",
                 "n_matching_alleles": "uint16",
                 "n_total_alleles": "uint16",
                 "tanabe_score": "float64",
@@ -426,7 +426,7 @@ class TestStrSimScorer:
                 {
                     "id1": "a",
                     "id2": "b",
-                    "n_common_loci": 2,
+                    "n_loci_used": 2,
                     "n_matching_alleles": 1,
                     "n_total_alleles": 8,
                     "tanabe_score": 0.25,
@@ -434,7 +434,7 @@ class TestStrSimScorer:
                 {
                     "id1": "b",
                     "id2": "a",
-                    "n_common_loci": 2,
+                    "n_loci_used": 2,
                     "n_matching_alleles": 1,
                     "n_total_alleles": 8,
                     "tanabe_score": 0.25,
@@ -442,7 +442,7 @@ class TestStrSimScorer:
             ]
         ).astype(
             {
-                "n_common_loci": "uint16",
+                "n_loci_used": "uint16",
                 "n_matching_alleles": "uint16",
                 "n_total_alleles": "uint16",
                 "tanabe_score": "float64",
@@ -544,7 +544,7 @@ class TestStrSimScorer:
                     "id1": "a",
                     "id2": "b",
                     # csf1po and d21s11 are common loci
-                    "n_common_loci": 2,
+                    "n_loci_used": 2,
                     # csf1po-12 is only shared allele
                     "n_matching_alleles": 1,
                     # csf1po*2+csf1po*2, d21s11+d21s11*3
@@ -556,7 +556,7 @@ class TestStrSimScorer:
                     "id1": "a",
                     "id2": "c",
                     # csf1po is only common locus
-                    "n_common_loci": 1,
+                    "n_loci_used": 1,
                     # csf1po-12 is only shared allele
                     "n_matching_alleles": 1,
                     # csf1po*2+csf1po*2
@@ -568,7 +568,7 @@ class TestStrSimScorer:
                     "id1": "b",
                     "id2": "c",
                     # csf1po and penta_d are common loci
-                    "n_common_loci": 2,
+                    "n_loci_used": 2,
                     # csf1po*2, penta_d
                     "n_matching_alleles": 3,
                     # csf1po*4+penta_d*2
@@ -579,7 +579,7 @@ class TestStrSimScorer:
             ]
         ).astype(
             {
-                "n_common_loci": "uint16",
+                "n_loci_used": "uint16",
                 "n_matching_alleles": "uint16",
                 "n_total_alleles": "uint16",
                 "tanabe_score": "float64",
