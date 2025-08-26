@@ -6,7 +6,6 @@ from .str_sim_scorer import StrSimScorer
 from .utils import (
     collect_alleles,
     compute_tanabe_scores,
-    count_common_loci,
     count_matching_alleles,
     scores_array_to_df,
 )
@@ -25,7 +24,6 @@ __all__ = [
     "StrSimScorer",
     "collect_alleles",
     "compute_tanabe_scores",
-    "count_common_loci",
     "count_matching_alleles",
     "scores_array_to_df",
     "version",

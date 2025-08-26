@@ -628,7 +628,7 @@ class TestScoresToDataFrame:
 
         sample_ids = ["a", "b", "c", "d"]
 
-        n_matching_alleles = count_matching_alleles(
+        n_shared_alleles = count_matching_alleles(
             alleles,
             sample_id_col_name="id",
             locus_col_name="locus",
@@ -643,13 +643,13 @@ class TestScoresToDataFrame:
             sample_ids=["a", "b", "c", "d"],
         )
 
-        tanabe_scores = compute_tanabe_scores(n_matching_alleles, n_total_alleles)
+        tanabe_scores = compute_tanabe_scores(n_shared_alleles, n_total_alleles)
 
         observed = scores_array_to_df(
             sample_id_col_name="id",
             sample_ids=sample_ids,
             n_loci_used=n_loci_used,
-            n_matching_alleles=n_matching_alleles,
+            n_shared_alleles=n_shared_alleles,
             n_total_alleles=n_total_alleles,
             tanabe_scores=tanabe_scores,
             symmetric=False,
@@ -661,7 +661,7 @@ class TestScoresToDataFrame:
                     "id1": "a",
                     "id2": "b",
                     "n_loci_used": 4,
-                    "n_matching_alleles": 4,
+                    "n_shared_alleles": 4,
                     "n_total_alleles": 12,
                     "tanabe_score": 8 / 12,
                 },
@@ -669,7 +669,7 @@ class TestScoresToDataFrame:
                     "id1": "a",
                     "id2": "c",
                     "n_loci_used": 4,
-                    "n_matching_alleles": 3,
+                    "n_shared_alleles": 3,
                     "n_total_alleles": 11,
                     "tanabe_score": 6 / 11,
                 },
@@ -677,7 +677,7 @@ class TestScoresToDataFrame:
                     "id1": "a",
                     "id2": "d",
                     "n_loci_used": 0,
-                    "n_matching_alleles": 0,
+                    "n_shared_alleles": 0,
                     "n_total_alleles": 0,
                     "tanabe_score": 0,
                 },
@@ -685,7 +685,7 @@ class TestScoresToDataFrame:
                     "id1": "b",
                     "id2": "c",
                     "n_loci_used": 5,
-                    "n_matching_alleles": 5,
+                    "n_shared_alleles": 5,
                     "n_total_alleles": 13,
                     "tanabe_score": 10 / 13,
                 },
@@ -693,7 +693,7 @@ class TestScoresToDataFrame:
                     "id1": "b",
                     "id2": "d",
                     "n_loci_used": 0,
-                    "n_matching_alleles": 0,
+                    "n_shared_alleles": 0,
                     "n_total_alleles": 0,
                     "tanabe_score": 0,
                 },
@@ -701,7 +701,7 @@ class TestScoresToDataFrame:
                     "id1": "c",
                     "id2": "d",
                     "n_loci_used": 0,
-                    "n_matching_alleles": 0,
+                    "n_shared_alleles": 0,
                     "n_total_alleles": 0,
                     "tanabe_score": 0,
                 },
@@ -709,7 +709,7 @@ class TestScoresToDataFrame:
         ).astype(
             {
                 "n_loci_used": "uint16",
-                "n_matching_alleles": "uint16",
+                "n_shared_alleles": "uint16",
                 "n_total_alleles": "uint16",
                 "tanabe_score": "float64",
             }
@@ -761,7 +761,7 @@ class TestScoresToDataFrame:
 
         sample_ids = ["a", "b", "c", "d"]
 
-        n_matching_alleles = count_matching_alleles(
+        n_shared_alleles = count_matching_alleles(
             alleles,
             sample_id_col_name="id",
             locus_col_name="locus",
@@ -776,13 +776,13 @@ class TestScoresToDataFrame:
             sample_ids=["a", "b", "c", "d"],
         )
 
-        tanabe_scores = compute_tanabe_scores(n_matching_alleles, n_total_alleles)
+        tanabe_scores = compute_tanabe_scores(n_shared_alleles, n_total_alleles)
 
         observed = scores_array_to_df(
             sample_id_col_name="id",
             sample_ids=sample_ids,
             n_loci_used=n_loci_used,
-            n_matching_alleles=n_matching_alleles,
+            n_shared_alleles=n_shared_alleles,
             n_total_alleles=n_total_alleles,
             tanabe_scores=tanabe_scores,
             symmetric=True,
@@ -794,7 +794,7 @@ class TestScoresToDataFrame:
                     "id1": "a",
                     "id2": "b",
                     "n_loci_used": 4,
-                    "n_matching_alleles": 4,
+                    "n_shared_alleles": 4,
                     "n_total_alleles": 12,
                     "tanabe_score": 8 / 12,
                 },
@@ -802,7 +802,7 @@ class TestScoresToDataFrame:
                     "id1": "a",
                     "id2": "c",
                     "n_loci_used": 4,
-                    "n_matching_alleles": 3,
+                    "n_shared_alleles": 3,
                     "n_total_alleles": 11,
                     "tanabe_score": 6 / 11,
                 },
@@ -810,7 +810,7 @@ class TestScoresToDataFrame:
                     "id1": "a",
                     "id2": "d",
                     "n_loci_used": 0,
-                    "n_matching_alleles": 0,
+                    "n_shared_alleles": 0,
                     "n_total_alleles": 0,
                     "tanabe_score": 0,
                 },
@@ -818,7 +818,7 @@ class TestScoresToDataFrame:
                     "id1": "b",
                     "id2": "c",
                     "n_loci_used": 5,
-                    "n_matching_alleles": 5,
+                    "n_shared_alleles": 5,
                     "n_total_alleles": 13,
                     "tanabe_score": 10 / 13,
                 },
@@ -826,7 +826,7 @@ class TestScoresToDataFrame:
                     "id1": "b",
                     "id2": "d",
                     "n_loci_used": 0,
-                    "n_matching_alleles": 0,
+                    "n_shared_alleles": 0,
                     "n_total_alleles": 0,
                     "tanabe_score": 0,
                 },
@@ -834,7 +834,7 @@ class TestScoresToDataFrame:
                     "id1": "c",
                     "id2": "d",
                     "n_loci_used": 0,
-                    "n_matching_alleles": 0,
+                    "n_shared_alleles": 0,
                     "n_total_alleles": 0,
                     "tanabe_score": 0,
                 },
@@ -842,7 +842,7 @@ class TestScoresToDataFrame:
                     "id1": "d",
                     "id2": "c",
                     "n_loci_used": 0,
-                    "n_matching_alleles": 0,
+                    "n_shared_alleles": 0,
                     "n_total_alleles": 0,
                     "tanabe_score": 0,
                 },
@@ -850,7 +850,7 @@ class TestScoresToDataFrame:
                     "id1": "d",
                     "id2": "b",
                     "n_loci_used": 0,
-                    "n_matching_alleles": 0,
+                    "n_shared_alleles": 0,
                     "n_total_alleles": 0,
                     "tanabe_score": 0,
                 },
@@ -858,7 +858,7 @@ class TestScoresToDataFrame:
                     "id1": "c",
                     "id2": "b",
                     "n_loci_used": 5,
-                    "n_matching_alleles": 5,
+                    "n_shared_alleles": 5,
                     "n_total_alleles": 13,
                     "tanabe_score": 10 / 13,
                 },
@@ -866,7 +866,7 @@ class TestScoresToDataFrame:
                     "id1": "d",
                     "id2": "a",
                     "n_loci_used": 0,
-                    "n_matching_alleles": 0,
+                    "n_shared_alleles": 0,
                     "n_total_alleles": 0,
                     "tanabe_score": 0,
                 },
@@ -874,7 +874,7 @@ class TestScoresToDataFrame:
                     "id1": "c",
                     "id2": "a",
                     "n_loci_used": 4,
-                    "n_matching_alleles": 3,
+                    "n_shared_alleles": 3,
                     "n_total_alleles": 11,
                     "tanabe_score": 6 / 11,
                 },
@@ -882,7 +882,7 @@ class TestScoresToDataFrame:
                     "id1": "b",
                     "id2": "a",
                     "n_loci_used": 4,
-                    "n_matching_alleles": 4,
+                    "n_shared_alleles": 4,
                     "n_total_alleles": 12,
                     "tanabe_score": 8 / 12,
                 },
@@ -890,7 +890,7 @@ class TestScoresToDataFrame:
         ).astype(
             {
                 "n_loci_used": "uint16",
-                "n_matching_alleles": "uint16",
+                "n_shared_alleles": "uint16",
                 "n_total_alleles": "uint16",
                 "tanabe_score": "float64",
             }

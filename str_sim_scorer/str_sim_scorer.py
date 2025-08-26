@@ -8,7 +8,6 @@ import pandas as pd
 from str_sim_scorer.utils import (
     collect_alleles,
     compute_tanabe_scores,
-    count_common_loci,
     count_matching_alleles,
     scores_array_to_df,
 )
@@ -28,6 +27,7 @@ class StrSimScorer:
         df: pd.DataFrame,
         sample_id_col_name: str,
         locus_col_names: List[str],
+        is_reference_col_name: Optional[str] = None,
     ) -> None:
         """
         Initialize the StrSimScorer with STR profile data.
@@ -40,14 +40,17 @@ class StrSimScorer:
         self.df = df.copy()
         self.sample_id_col_name = sample_id_col_name
         self.locus_col_names = locus_col_names
+        self.is_reference_col_name = is_reference_col_name
 
         # computed results
         self._sample_ids: Optional[List[str]] = None
         self._alleles: Optional[pd.DataFrame] = None
-        self._n_matching_alleles: Optional[np.ndarray] = None
-        self._n_common_loci: Optional[np.ndarray] = None
+        self._n_shared_alleles: Optional[np.ndarray] = None
+        self._n_loci_used: Optional[np.ndarray] = None
         self._n_total_alleles: Optional[np.ndarray] = None
+        self._n_reference_alleles: Optional[np.ndarray] = None
         self._tanabe_scores: Optional[np.ndarray] = None
+        self._vs_reference_scores: Optional[np.ndarray] = None
 
     def sample_ids(self) -> List[str]:
         """
@@ -84,7 +87,7 @@ class StrSimScorer:
 
         return self._alleles
 
-    def n_matching_alleles(self) -> np.ndarray:
+    def n_shared_alleles(self) -> np.ndarray:
         """
         Count matching alleles between all pairs of profiles.
 
@@ -95,8 +98,8 @@ class StrSimScorer:
         :return: Symmetric matrix of matching allele counts
         """
 
-        if self._n_matching_alleles is None:
-            self._n_matching_alleles = count_matching_alleles(
+        if self._n_shared_alleles is None:
+            self._n_shared_alleles = count_matching_alleles(
                 df=self.alleles(),
                 sample_id_col_name=self.sample_id_col_name,
                 locus_col_name="locus",
@@ -104,9 +107,9 @@ class StrSimScorer:
                 sample_ids=self.sample_ids(),
             )
 
-        return self._n_matching_alleles
+        return self._n_shared_alleles
 
-    def n_common_loci(self) -> np.ndarray:
+    def n_loci_used(self) -> np.ndarray:
         """
         Count common loci between all pairs of profiles.
 
@@ -117,15 +120,15 @@ class StrSimScorer:
         :return: Symmetric matrix of common loci counts
         """
 
-        if self._n_common_loci is None:
-            self._n_common_loci, self._n_total_alleles = count_common_loci(
+        if self._n_loci_used is None:
+            self._n_loci_used, self._n_total_alleles = count_common_loci(
                 df=self.alleles(),
                 sample_id_col_name=self.sample_id_col_name,
                 locus_col_name="locus",
                 sample_ids=self.sample_ids(),
             )
 
-        return self._n_common_loci
+        return self._n_loci_used
 
     def n_total_alleles(self) -> np.ndarray:
         """
@@ -140,7 +143,7 @@ class StrSimScorer:
         """
 
         if self._n_total_alleles is None:
-            self._n_common_loci, self._n_total_alleles = count_common_loci(
+            self._n_loci_used, self._n_total_alleles = count_common_loci(
                 df=self.alleles(),
                 sample_id_col_name=self.sample_id_col_name,
                 locus_col_name="locus",
@@ -149,11 +152,77 @@ class StrSimScorer:
 
         return self._n_total_alleles
 
+    def n_reference_alleles(self) -> np.ndarray:
+        """
+        Count total alleles at common loci between all pairs of profiles.
+
+        Computes a symmetric matrix where element (i,j) represents the total number of
+        alleles observed in profiles i and j at loci where both profiles have data. This
+        implements the denominator of the "non-empty markers" model of the Tanabe score
+        algorithm.
+
+        :return: Symmetric matrix of total allele counts at common loci
+        """
+
+        if self._n_reference_alleles is None:
+            self._n_loci_used, self._n_reference_alleles = count_common_loci(
+                df=self.alleles(),
+                sample_id_col_name=self.sample_id_col_name,
+                locus_col_name="locus",
+                sample_ids=self.sample_ids(),
+            )
+
+        return self._n_reference_alleles
+
+    def vs_reference_scores(
+        self, output: Literal["array", "df", "symmetric_df"]
+    ) -> Union[np.ndarray, pd.DataFrame]:
+        """
+        Compute similarity scores for all profile pairs using the "masters vs. query"
+        model.
+
+        :param output: Output format (DataFrame outputs include columns for all matrices
+        and not juist the scores)
+            - 'array' for symmetric matrix
+            - 'df' for a long DataFrame (just one of the triangulars of the array)
+            - 'symmetric_df' for a long DataFrame (both triangulars)
+        :return: Tanabe scores in the requested format
+        """
+
+        if self._vs_reference_scores is None:
+            self._vs_reference_scores = compute_vs_reference_scores(
+                n_shared_alleles=self.n_shared_alleles(),
+                n_reference_alleles=self.n_reference_alleles(),
+            )
+
+        if output == "array":
+            return self._vs_reference_scores
+        elif output == "df":
+            return scores_array_to_df(
+                sample_id_col_name=self.sample_id_col_name,
+                sample_ids=self.sample_ids(),
+                n_loci_used=self.n_loci_used(),
+                n_shared_alleles=self.n_shared_alleles(),
+                n_total_alleles=self.n_total_alleles(),
+                tanabe_scores=self._vs_reference_scores,
+                symmetric=False,
+            )
+        elif output == "symmetric_df":
+            return scores_array_to_df(
+                sample_id_col_name=self.sample_id_col_name,
+                sample_ids=self.sample_ids(),
+                n_loci_used=self.n_loci_used(),
+                n_shared_alleles=self.n_shared_alleles(),
+                n_total_alleles=self.n_total_alleles(),
+                tanabe_scores=self._vs_reference_scores,
+                symmetric=True,
+            )
+
     def tanabe_scores(
         self, output: Literal["array", "df", "symmetric_df"]
     ) -> Union[np.ndarray, pd.DataFrame]:
         """
-        Compute Tanabe similarity scores for all profile pairs using the "non-empty
+        Compute similarity scores for all profile pairs using the Tanabe/"non-empty
         markers" model.
 
         :param output: Output format (DataFrame outputs include columns for all matrices
@@ -166,7 +235,7 @@ class StrSimScorer:
 
         if self._tanabe_scores is None:
             self._tanabe_scores = compute_tanabe_scores(
-                n_matching_alleles=self.n_matching_alleles(),
+                n_shared_alleles=self.n_shared_alleles(),
                 n_total_alleles=self.n_total_alleles(),
             )
 
@@ -176,8 +245,8 @@ class StrSimScorer:
             return scores_array_to_df(
                 sample_id_col_name=self.sample_id_col_name,
                 sample_ids=self.sample_ids(),
-                n_common_loci=self.n_common_loci(),
-                n_matching_alleles=self.n_matching_alleles(),
+                n_loci_used=self.n_loci_used(),
+                n_shared_alleles=self.n_shared_alleles(),
                 n_total_alleles=self.n_total_alleles(),
                 tanabe_scores=self._tanabe_scores,
                 symmetric=False,
@@ -186,8 +255,8 @@ class StrSimScorer:
             return scores_array_to_df(
                 sample_id_col_name=self.sample_id_col_name,
                 sample_ids=self.sample_ids(),
-                n_common_loci=self.n_common_loci(),
-                n_matching_alleles=self.n_matching_alleles(),
+                n_loci_used=self.n_loci_used(),
+                n_shared_alleles=self.n_shared_alleles(),
                 n_total_alleles=self.n_total_alleles(),
                 tanabe_scores=self._tanabe_scores,
                 symmetric=True,
@@ -200,8 +269,8 @@ class StrSimScorer:
 
         self._alleles = None
         self._sample_ids = None
-        self._n_matching_alleles = None
-        self._n_common_loci = None
+        self._n_shared_alleles = None
+        self._n_loci_used = None
         self._n_total_alleles = None
         self._tanabe_scores = None
 

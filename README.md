@@ -106,7 +106,7 @@ tanabe_scores = scorer.tanabe_scores(output="df")
 Using `output="df"` returns a DataFrame for distinct pairs of IDs:
 ```
 >>> print(tanabe_scores)
-       id1      id2  n_common_loci  n_matching_alleles  n_total_alleles  tanabe_score
+       id1      id2  n_loci_used  n_shared_alleles  n_total_alleles  tanabe_score
 0  sample1  sample2             14                   6               46      0.260870
 1  sample1  sample3             12                   2               35      0.114286
 2  sample2  sample3             12                   5               35      0.285714
@@ -116,7 +116,7 @@ Using `output="symmetric_df"` returns the same data with both (id1, id2) and (id
 ```
 >>> tanabe_scores_sym = comp.tanabe_scores(output="symmetric_df")
 >>> print(tanabe_scores_sym)
-       id1      id2  n_common_loci  n_matching_alleles  n_total_alleles  tanabe_score
+       id1      id2  n_loci_used  n_shared_alleles  n_total_alleles  tanabe_score
 0  sample1  sample2             14                   6               46      0.260870
 1  sample1  sample3             12                   2               35      0.114286
 2  sample2  sample3             12                   5               35      0.285714
@@ -147,8 +147,8 @@ scorer = StrSimScorer(...)
 alleles = scorer.alleles()
 
 # Get individual matrices
-common_loci = scorer.n_common_loci()
-matching_alleles = scorer.n_matching_alleles()
+common_loci = scorer.n_loci_used()
+matching_alleles = scorer.n_shared_alleles()
 total_alleles = scorer.n_total_alleles()
 
 # Get sample IDs in order of the rows/columns of the matrices
