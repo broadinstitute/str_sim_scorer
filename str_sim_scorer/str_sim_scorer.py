@@ -7,7 +7,7 @@ import pandas as pd
 
 from str_sim_scorer.utils import (
     collect_alleles,
-    compute_tanabe_scores,
+    compute_scores,
     count_matching_alleles,
     scores_array_to_df,
 )
@@ -204,7 +204,7 @@ class StrSimScorer:
                 n_loci_used=self.n_loci_used(),
                 n_shared_alleles=self.n_shared_alleles(),
                 n_total_alleles=self.n_total_alleles(),
-                tanabe_scores=self._vs_reference_scores,
+                scores=self._vs_reference_scores,
                 symmetric=False,
             )
         elif output == "symmetric_df":
@@ -214,7 +214,7 @@ class StrSimScorer:
                 n_loci_used=self.n_loci_used(),
                 n_shared_alleles=self.n_shared_alleles(),
                 n_total_alleles=self.n_total_alleles(),
-                tanabe_scores=self._vs_reference_scores,
+                scores=self._vs_reference_scores,
                 symmetric=True,
             )
 
@@ -234,7 +234,7 @@ class StrSimScorer:
         """
 
         if self._tanabe_scores is None:
-            self._tanabe_scores = compute_tanabe_scores(
+            self._tanabe_scores = compute_scores(
                 n_shared_alleles=self.n_shared_alleles(),
                 n_total_alleles=self.n_total_alleles(),
             )
@@ -248,7 +248,7 @@ class StrSimScorer:
                 n_loci_used=self.n_loci_used(),
                 n_shared_alleles=self.n_shared_alleles(),
                 n_total_alleles=self.n_total_alleles(),
-                tanabe_scores=self._tanabe_scores,
+                scores=self._tanabe_scores,
                 symmetric=False,
             )
         elif output == "symmetric_df":
@@ -258,7 +258,7 @@ class StrSimScorer:
                 n_loci_used=self.n_loci_used(),
                 n_shared_alleles=self.n_shared_alleles(),
                 n_total_alleles=self.n_total_alleles(),
-                tanabe_scores=self._tanabe_scores,
+                scores=self._tanabe_scores,
                 symmetric=True,
             )
 

@@ -5,7 +5,7 @@ from importlib import metadata as importlib_metadata
 from .str_sim_scorer import StrSimScorer
 from .utils import (
     collect_alleles,
-    compute_tanabe_scores,
+    compute_scores,
     count_matching_alleles,
     scores_array_to_df,
 )
@@ -23,7 +23,7 @@ version: str = get_version()
 __all__ = [
     "StrSimScorer",
     "collect_alleles",
-    "compute_tanabe_scores",
+    "compute_scores",
     "count_matching_alleles",
     "scores_array_to_df",
     "version",

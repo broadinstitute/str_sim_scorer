@@ -4,7 +4,7 @@ import logging
 import warnings
 from concurrent.futures import ThreadPoolExecutor
 from math import ceil
-from typing import Dict, List, Literal, Optional, Tuple, Union
+from typing import List, Literal, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -144,7 +144,7 @@ def chunked_gram_matrix(x: sparse.csc_array, max_chunk_size: int) -> np.ndarray:
     return y
 
 
-def compute_tanabe_scores(
+def compute_scores(
     df: pd.DataFrame,
     algorithm: Literal["tanabe", "masters_vs_reference"],
     sample_id_col_name: str,
@@ -162,12 +162,15 @@ def compute_tanabe_scores(
     samples.
 
     :param df: a data frame prepared by `collect_alleles`
+    :param algorithm: the algorithm to use (Tanabe or Masters vs. Reference)
     :param sample_id_col_name: name of column containing a sample ID
     :param locus_col_name: name of column containing an STR locus name
+    :param allele_col_name: name of column containing an allele count
     :param sample_ids: list of sample IDs (the output array rows/cols will be ordered
     by this list)
-    :return: a tuple of (1) symmetric matrix counting common loci for pairs of samples
-             and (2) symmetric matrix counting total alleles at common loci for pairs
+    :param reference_sample_ids: a list of sample IDs that are for reference profiles
+    :return: a tuple of (1) masked array counting common loci for pairs of samples and
+    (2) masked array of scores
     """
 
     # force sample IDs to be categories in the provided order (for consistent pivoting)
@@ -266,7 +269,7 @@ def compute_tanabe_scores(
             return zeroes_int, zeroes_float
 
         # track which sample IDs (in their provided order) are references
-        idx_is_ref = df.dtypes["id"].categories.isin(reference_sample_ids)
+        idx_is_ref = df.dtypes[sample_id_col_name].categories.isin(reference_sample_ids)
 
         # mask pairs of samples in `n_shared_alleles` except where the second is a ref
         # (if sample_id 1 is a ref and 2 is not, then we should still have a value in
@@ -286,7 +289,9 @@ def compute_tanabe_scores(
         scores = n_shared_alleles_ref / n_ref_alleles
 
         # can do a direct count of unique loci for reference samples
-        n_loci_used_vec = np.array(df.groupby("id")["locus"].nunique())[idx_is_ref]
+        n_loci_used_vec = np.array(
+            df.groupby(sample_id_col_name)[locus_col_name].nunique()
+        )[idx_is_ref]
         n_loci_used = zeroes_int.copy()
         n_loci_used[:, idx_is_ref] = n_loci_used_vec[None, :]
 
@@ -323,32 +328,26 @@ def scores_array_to_df(
     sample_id_col_name: str,
     sample_ids: List[str],
     n_loci_used: np.ndarray,
-    n_shared_alleles: np.ndarray,
-    n_total_alleles: np.ndarray,
-    tanabe_scores: np.ndarray,
+    scores: np.ndarray,
     symmetric: bool = False,
 ) -> pd.DataFrame:
-    f"""
+    """
     Convert symmetric score matrices into a long-form Pandas DataFrame.
 
     :param sample_id_col_name: name of column for sample IDs
     :param sample_ids: list of sample IDs corresponding to matrix rows/columns
     :param n_loci_used: symmetric array from `count_common_loci` (common loci count)
-    :param n_shared_alleles: symmetric array from `count_matching_alleles`
-    :param n_total_alleles: symmetric array from `count_common_loci` (total alleles)
-    :param tanabe_scores: symmetric array from `compute_tanabe_scores`
+    :param scores: array from `compute_tanabe_scores`
     :param symmetric: if True, include both (id1, id2) and (id2, id1) rows
     :return: DataFrame with columns ```[
         '{sample_id_col_name}1',
         '{sample_id_col_name}2',
         'n_loci_used',
-        'n_shared_alleles',
-        'n_total_alleles',
         'tanabe_score'
     ]```
     """
 
-    i_upper, j_upper = np.triu_indices_from(tanabe_scores, k=1)
+    i_upper, j_upper = np.triu_indices_from(scores, k=1)
     sample_id1 = pd.Categorical.from_codes(i_upper, categories=sample_ids)
     sample_id2 = pd.Categorical.from_codes(j_upper, categories=sample_ids)
 
@@ -357,18 +356,9 @@ def scores_array_to_df(
             f"{sample_id_col_name}1": sample_id1,
             f"{sample_id_col_name}2": sample_id2,
             "n_loci_used": n_loci_used[i_upper, j_upper],
-            "n_shared_alleles": n_shared_alleles[i_upper, j_upper],
-            "n_total_alleles": n_total_alleles[i_upper, j_upper],
-            "tanabe_score": tanabe_scores[i_upper, j_upper],
+            "score": scores[i_upper, j_upper],
         }
-    ).astype(
-        {
-            "n_loci_used": "uint16",
-            "n_shared_alleles": "uint16",
-            "n_total_alleles": "uint16",
-            "tanabe_score": "float64",
-        }
-    )
+    ).astype({"n_loci_used": "uint16", "score": "float64"})
 
     if symmetric:
         df = pd.concat(

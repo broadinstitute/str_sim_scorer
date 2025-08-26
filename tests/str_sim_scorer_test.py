@@ -335,7 +335,7 @@ class TestStrSimScorer:
                     # csf1po*2+csf1po*2, d21s11+d21s11*3
                     "n_total_alleles": 8,
                     # 2*1/8
-                    "tanabe_score": 0.25,
+                    "score": 0.25,
                 },
             ]
         ).astype(
@@ -343,7 +343,7 @@ class TestStrSimScorer:
                 "n_loci_used": "uint16",
                 "n_shared_alleles": "uint16",
                 "n_total_alleles": "uint16",
-                "tanabe_score": "float64",
+                "score": "float64",
             }
         )
 
@@ -429,7 +429,7 @@ class TestStrSimScorer:
                     "n_loci_used": 2,
                     "n_shared_alleles": 1,
                     "n_total_alleles": 8,
-                    "tanabe_score": 0.25,
+                    "score": 0.25,
                 },
                 {
                     "id1": "b",
@@ -437,7 +437,7 @@ class TestStrSimScorer:
                     "n_loci_used": 2,
                     "n_shared_alleles": 1,
                     "n_total_alleles": 8,
-                    "tanabe_score": 0.25,
+                    "score": 0.25,
                 },
             ]
         ).astype(
@@ -445,7 +445,7 @@ class TestStrSimScorer:
                 "n_loci_used": "uint16",
                 "n_shared_alleles": "uint16",
                 "n_total_alleles": "uint16",
-                "tanabe_score": "float64",
+                "score": "float64",
             }
         )
 
@@ -550,7 +550,7 @@ class TestStrSimScorer:
                     # csf1po*2+csf1po*2, d21s11+d21s11*3
                     "n_total_alleles": 8,
                     # 2*1/8
-                    "tanabe_score": 0.25,
+                    "score": 0.25,
                 },
                 {
                     "id1": "a",
@@ -562,7 +562,7 @@ class TestStrSimScorer:
                     # csf1po*2+csf1po*2
                     "n_total_alleles": 4,
                     # 2*1/4
-                    "tanabe_score": 0.5,
+                    "score": 0.5,
                 },
                 {
                     "id1": "b",
@@ -574,7 +574,7 @@ class TestStrSimScorer:
                     # csf1po*4+penta_d*2
                     "n_total_alleles": 6,
                     # 2*3/6
-                    "tanabe_score": 1.0,
+                    "score": 1.0,
                 },
             ]
         ).astype(
@@ -582,7 +582,7 @@ class TestStrSimScorer:
                 "n_loci_used": "uint16",
                 "n_shared_alleles": "uint16",
                 "n_total_alleles": "uint16",
-                "tanabe_score": "float64",
+                "score": "float64",
             }
         )
 
