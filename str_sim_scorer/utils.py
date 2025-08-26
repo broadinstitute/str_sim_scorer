@@ -170,11 +170,12 @@ def compute_tanabe_scores(
              and (2) symmetric matrix counting total alleles at common loci for pairs
     """
 
-    # force sample IDs to be categories in the provided order (for pivoting later)
+    # force sample IDs to be categories in the provided order (for consistent pivoting)
     df[sample_id_col_name] = pd.Categorical(
         df[sample_id_col_name], categories=sample_ids, ordered=True
     )
 
+    # count number of shared alleles across all loci for all pairs of samples
     n_shared_alleles = count_matching_alleles(
         df, sample_id_col_name, locus_col_name, allele_col_name, sample_ids
     )
@@ -182,7 +183,7 @@ def compute_tanabe_scores(
     if algorithm == "tanabe":
         locus_presence = df.copy()
 
-        # create indicator before pivoting into a sparse array
+        # create indicator of there being at least one allele at a locus+sample
         locus_presence["present"] = True
 
         # pivot into wide data frame counting alleles observed at each locus
@@ -202,6 +203,8 @@ def compute_tanabe_scores(
 
         # ensure pivot has a row for every sample ID
         locus_presence = locus_presence.reindex(index=sample_ids, fill_value=0)
+
+        # we now have an array of sample IDs (rows) and locus counts (cols)
         n_alleles_at_locus = np.array(locus_presence)
 
         # Minkowski addition gives us the pairwise sums of the rows
@@ -213,11 +216,10 @@ def compute_tanabe_scores(
         # which loci are present in both profiles for each pair
         has_alleles_at_locus = n_alleles_at_locus.copy()
         has_alleles_at_locus[has_alleles_at_locus > 0] = 1
+
+        # tile `has_alleles_at_locus` into same shape as `x`
         xz = (has_alleles_at_locus[:, None] * has_alleles_at_locus).reshape(
             -1, has_alleles_at_locus.shape[1]
-        )
-        n_loci_used = np.sum(xz, axis=1).reshape(
-            (has_alleles_at_locus.shape[0], has_alleles_at_locus.shape[0])
         )
 
         # sum the number of alleles in each pair, but only at loci where both profiles
@@ -227,12 +229,16 @@ def compute_tanabe_scores(
             (has_alleles_at_locus.shape[0], has_alleles_at_locus.shape[0])
         )
 
-        scores = np.divide(
-            2 * n_shared_alleles.astype(np.float64),
-            n_total_alleles.astype(np.float64),
-            out=np.zeros_like(n_shared_alleles, dtype=np.float64),
-            where=n_total_alleles != 0,
-            dtype=np.float64,
+        # calculate the Tanabe score
+        scores = np.ma.array(
+            (2 * n_shared_alleles.astype(np.float64))
+            / n_total_alleles.astype(np.float64),
+            mask=(n_total_alleles == 0),
+        )
+
+        # calculate a symmetric array of the number of loci used in score calculation
+        n_loci_used = np.sum(xz, axis=1).reshape(
+            (has_alleles_at_locus.shape[0], has_alleles_at_locus.shape[0])
         )
 
         return n_loci_used, scores
@@ -243,32 +249,43 @@ def compute_tanabe_scores(
             "reference_sample_ids must be provided for masters_vs_reference mode"
         )
 
+        # create a base masked array to be copied and filled later
         zeroes_int = np.ma.array(
             np.full([len(sample_ids), len(sample_ids)], fill_value=0, dtype=np.int8),
             mask=True,
         )
 
-        zeroes_float = np.ma.array(
-            np.full([len(sample_ids), len(sample_ids)], fill_value=0, dtype=np.float64),
-            mask=True,
-        )
-
         if len(reference_sample_ids) == 0:
+            # return fully masked arrays, since we no pairs of samples are relevant
+            zeroes_float = np.ma.array(
+                np.full(
+                    [len(sample_ids), len(sample_ids)], fill_value=0, dtype=np.float64
+                ),
+                mask=True,
+            )
             return zeroes_int, zeroes_float
 
+        # track which sample IDs (in their provided order) are references
         idx_is_ref = df.dtypes["id"].categories.isin(reference_sample_ids)
 
+        # mask pairs of samples in `n_shared_alleles` except where the second is a ref
+        # (if sample_id 1 is a ref and 2 is not, then we should still have a value in
+        # cell 1,2 but not 2,1)
         n_shared_alleles_ref = zeroes_int.copy()
         n_shared_alleles_ref[np.ix_(~idx_is_ref, idx_is_ref)] = n_shared_alleles[
             np.ix_(~idx_is_ref, idx_is_ref)
         ]
 
+        # the subset of the diagonal for the ref elements gives the number of alleles
+        # for reference samples
         n_ref_alleles_vec = n_shared_alleles[idx_is_ref, idx_is_ref]
         n_ref_alleles = zeroes_int.copy()
         n_ref_alleles[:, idx_is_ref] = n_ref_alleles_vec[None, :]
 
+        # calculate the query vs. master scores
         scores = n_shared_alleles_ref / n_ref_alleles
 
+        # can do a direct count of unique loci for reference samples
         n_loci_used_vec = np.array(df.groupby("id")["locus"].nunique())[idx_is_ref]
         n_loci_used = zeroes_int.copy()
         n_loci_used[:, idx_is_ref] = n_loci_used_vec[None, :]
