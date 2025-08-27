@@ -215,13 +215,13 @@ def compute_scores(
         mask=mvr_mask,
     )
 
-    n_loci_used = np.ma.array(
+    n_loci_used = np.ma.masked_array(
         n_loci_used_mvr.filled(0) + n_loci_used_tanabe.filled(0),
         mask=output_mask,
         fill_value=0,
     )
 
-    scores = np.ma.array(
+    scores = np.ma.masked_array(
         scores_mvr.filled(0) + scores_tanabe.filled(0),
         mask=output_mask,
         fill_value=0,

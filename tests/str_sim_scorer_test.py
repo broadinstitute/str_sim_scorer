@@ -74,16 +74,16 @@ class TestStrSimScorer:
         )
 
         observed_n_loci_used = scorer.n_loci_used()
-        observed_tanabe_scores = scorer.scores(output="array")
+        observed_scores = scorer.scores(output="array")
 
-        expected_n_loci_used = np.ma.array(
+        expected_n_loci_used = np.ma.masked_array(
             [[0, 2], [2, 0]],
             mask=[[True, False], [False, True]],
             fill_value=0,
             dtype=np.int8,
         )
 
-        expected_scores = np.ma.array(
+        expected_scores = np.ma.masked_array(
             [[0, 1 / 4], [1 / 4, 0]],
             mask=[[True, False], [False, True]],
             fill_value=0,
@@ -91,7 +91,8 @@ class TestStrSimScorer:
         )
 
         assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
-        assert_np_arrays_equal(observed_tanabe_scores, expected_scores)
+        assert isinstance(observed_scores, np.ma.MaskedArray)
+        assert_np_arrays_equal(observed_scores, expected_scores)
 
     def test_compare_two_profiles_one_empty_as_array(self):
         df = pd.DataFrame(
@@ -157,16 +158,16 @@ class TestStrSimScorer:
         )
 
         observed_n_loci_used = scorer.n_loci_used()
-        observed_tanabe_scores = scorer.scores(output="array")
+        observed_scores = scorer.scores(output="array")
 
-        expected_n_loci_used = np.ma.array(
+        expected_n_loci_used = np.ma.masked_array(
             [[0, 0], [0, 0]],
             mask=[[True, False], [False, True]],
             fill_value=0,
             dtype=np.int8,
         )
 
-        expected_scores = np.ma.array(
+        expected_scores = np.ma.masked_array(
             [[0, np.NaN], [np.NaN, 0]],
             mask=[[True, False], [False, True]],
             fill_value=0,
@@ -174,7 +175,8 @@ class TestStrSimScorer:
         )
 
         assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
-        assert_np_arrays_equal(observed_tanabe_scores, expected_scores)
+        assert isinstance(observed_scores, np.ma.MaskedArray)
+        assert_np_arrays_equal(observed_scores, expected_scores)
 
     def test_compare_two_profiles_both_empty_as_array(self):
         df = pd.DataFrame(
@@ -240,16 +242,16 @@ class TestStrSimScorer:
         )
 
         observed_n_loci_used = scorer.n_loci_used()
-        observed_tanabe_scores = scorer.scores(output="array")
+        observed_scores = scorer.scores(output="array")
 
-        expected_n_loci_used = np.ma.array(
+        expected_n_loci_used = np.ma.masked_array(
             [[0, 0], [0, 0]],
             mask=[[True, False], [False, True]],
             fill_value=0,
             dtype=np.int8,
         )
 
-        expected_scores = np.ma.array(
+        expected_scores = np.ma.masked_array(
             [[0, np.NaN], [np.NaN, 0]],
             mask=[[True, False], [False, True]],
             fill_value=0,
@@ -257,7 +259,8 @@ class TestStrSimScorer:
         )
 
         assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
-        assert_np_arrays_equal(observed_tanabe_scores, expected_scores)
+        assert isinstance(observed_scores, np.ma.MaskedArray)
+        assert_np_arrays_equal(observed_scores, expected_scores)
 
     def test_compare_two_profiles_as_df(self):
         df = pd.DataFrame(
@@ -574,12 +577,9 @@ class TestStrSimScorer:
             ],
         )
 
-        observed = scorer.scores(output="df").astype(
-            {"str_profile_id1": "string", "str_profile_id2": "string"}
-        )
-        expected = pd.read_parquet(test_data_path / "large.parquet").astype(
-            {"str_profile_id1": "string", "str_profile_id2": "string"}
-        )
+        observed = scorer.scores(output="df")
+        assert isinstance(observed, pd.DataFrame)
+        expected = pd.read_parquet(test_data_path / "large.parquet")
 
         np.testing.assert_array_equal(
             observed["str_profile_id1"], expected["str_profile_id1"]
@@ -588,7 +588,6 @@ class TestStrSimScorer:
             observed["str_profile_id2"], expected["str_profile_id2"]
         )
         np.testing.assert_array_equal(observed["n_loci_used"], expected["n_loci_used"])
-
         np.testing.assert_allclose(
             observed["score"].to_numpy(dtype="float64", na_value=-1),
             expected["score"].to_numpy(dtype="float64", na_value=-1),

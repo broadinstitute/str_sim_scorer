@@ -25,6 +25,10 @@ def assert_np_arrays_equal(
     ):
         raise AssertionError("arrays must have the same class")
 
+    # force type narrowing to help pyright
+    assert type(x) is np.ma.MaskedArray
+    assert type(y) is np.ma.MaskedArray
+
     # mask
     np.testing.assert_array_equal(x.mask, y.mask, err_msg="Masks are different")
 

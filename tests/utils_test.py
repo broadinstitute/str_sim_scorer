@@ -352,7 +352,7 @@ class TestComputeScores:
             reference_sample_ids=["a", "c"],
         )
 
-        expected_n_loci_used = np.ma.array(
+        expected_n_loci_used = np.ma.masked_array(
             [
                 [0, 0, 0, 0],
                 [4, 0, 6, 0],
@@ -407,7 +407,7 @@ class TestComputeScores:
             reference_sample_ids=[],
         )
 
-        expected_n_loci_used = np.ma.array(
+        expected_n_loci_used = np.ma.masked_array(
             [[0, 1], [1, 0]],
             mask=[[True, False], [False, True]],
             fill_value=0,
@@ -442,7 +442,7 @@ class TestComputeScores:
             reference_sample_ids=["a", "b"],
         )
 
-        expected_n_loci_used = np.ma.array(
+        expected_n_loci_used = np.ma.masked_array(
             [[0, 0], [0, 0]],
             mask=[[True, True], [True, True]],
             fill_value=0,
@@ -477,7 +477,7 @@ class TestComputeScores:
             reference_sample_ids=["a"],
         )
 
-        expected_n_loci_used = np.ma.array(
+        expected_n_loci_used = np.ma.masked_array(
             [[0, 0], [1, 0]],
             mask=[[True, True], [False, True]],
             fill_value=0,
@@ -513,7 +513,7 @@ class TestComputeScores:
             reference_sample_ids=["a"],
         )
 
-        expected_n_loci_used = np.ma.array(
+        expected_n_loci_used = np.ma.masked_array(
             [[0, 0], [1, 0]],
             mask=[[True, True], [False, True]],
             fill_value=0,
@@ -549,7 +549,7 @@ class TestComputeScores:
             reference_sample_ids=["b"],
         )
 
-        expected_n_loci_used = np.ma.array(
+        expected_n_loci_used = np.ma.masked_array(
             [[0, 1], [0, 0]],
             mask=[[True, False], [True, True]],
             fill_value=0,
@@ -586,7 +586,7 @@ class TestComputeScores:
             reference_sample_ids=["a"],
         )
 
-        expected_n_loci_used = np.ma.array(
+        expected_n_loci_used = np.ma.masked_array(
             [[0, 0], [2, 0]],
             mask=[[True, True], [False, True]],
             fill_value=0,
