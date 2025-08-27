@@ -5,11 +5,7 @@ from typing import List, Literal, Optional, Union
 import numpy as np
 import pandas as pd
 
-from str_sim_scorer.utils import (
-    collect_alleles,
-    compute_scores,
-    scores_array_to_df,
-)
+from str_sim_scorer.utils import collect_alleles, compute_scores, scores_array_to_df
 
 
 class StrSimScorer:
