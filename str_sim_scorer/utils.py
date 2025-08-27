@@ -25,6 +25,11 @@ def collect_alleles(
     :return: a data frame of unique (sample ID, locus, allele count) records
     """
 
+    # save the sample IDs as a category now incase `alleles` end up having zero rows
+    sample_id_dtype = pd.CategoricalDtype(
+        categories=df[sample_id_col_name].drop_duplicates(), ordered=True
+    )
+
     # get all allele counts as a long data frame (one allele per profile-locus)
     alleles = df.melt(
         id_vars=[sample_id_col_name],
@@ -47,9 +52,8 @@ def collect_alleles(
     )
 
     # use categories since this data frame and its derivations might be large
-    alleles[[sample_id_col_name, "locus", "allele"]] = alleles[
-        [sample_id_col_name, "locus", "allele"]
-    ].astype("category")
+    alleles[sample_id_col_name] = alleles[sample_id_col_name].astype(sample_id_dtype)
+    alleles[["locus", "allele"]] = alleles[["locus", "allele"]].astype("category")
 
     return alleles
 
@@ -172,10 +176,12 @@ def compute_scores(
     if reference_sample_ids is None:
         reference_sample_ids = []
 
-    # force sample IDs to be categories in the provided order (for consistent pivoting)
-    df[sample_id_col_name] = pd.Categorical(
-        df[sample_id_col_name], categories=sample_ids, ordered=True
-    )
+    if not isinstance(df[sample_id_col_name].dtype, pd.CategoricalDtype):
+        # force sample IDs to be categories in the provided order (for consistent
+        # pivoting)
+        df[sample_id_col_name] = pd.Categorical(
+            df[sample_id_col_name], categories=sample_ids, ordered=True
+        )
 
     # track which sample IDs (in their provided order) are references
     idx_is_ref = df.dtypes[sample_id_col_name].categories.isin(reference_sample_ids)
@@ -258,6 +264,17 @@ def compute_tanabe_scores(
             index=sample_id_col_name,
             columns=locus_col_name,
             aggfunc=np.sum,  # pyright: ignore
+        )
+
+    if len(locus_presence) == 0:
+        # return empty arrays
+        return np.ma.masked_array(
+            np.zeros_like(mask), mask=mask, fill_value=0, dtype=np.int8
+        ), np.ma.masked_array(
+            np.full_like(mask, fill_value=np.NaN, dtype=np.float64),
+            mask=mask,
+            fill_value=0,
+            dtype=np.float64,
         )
 
     # ensure pivot has a row for every sample ID
