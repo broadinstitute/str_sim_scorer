@@ -4,7 +4,7 @@ import logging
 import warnings
 from concurrent.futures import ThreadPoolExecutor
 from math import ceil
-from typing import List, Optional, Tuple, Union
+from typing import List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -151,9 +151,7 @@ def compute_scores(
     allele_col_name: str,
     sample_ids: List[str],
     reference_sample_ids: Optional[List[str]] = None,
-) -> Union[
-    Tuple[np.ndarray, np.ndarray], Tuple[np.ma.masked_array, np.ma.masked_array]
-]:
+) -> Tuple[np.ma.MaskedArray, np.ma.MaskedArray]:
     """
     Given a long data frame with columns for ID (i.e. sample ID), STR locus name (e.g.
     "tpox"), and count of a single allele (e.g. "11.1"), construct symmetric numpy
@@ -244,7 +242,7 @@ def compute_tanabe_scores(
     sample_ids: List[str],
     n_shared_alleles: np.ndarray,
     mask: np.ndarray,
-) -> Tuple[np.ma.masked_array, np.ma.masked_array]:
+) -> Tuple[np.ma.MaskedArray, np.ma.MaskedArray]:
     locus_presence = df.copy()
 
     # create indicator of there being at least one allele at a locus+sample
@@ -315,7 +313,7 @@ def compute_master_vs_reference_scores(
     idx_is_ref: np.ndarray,
     n_shared_alleles: np.ndarray,
     mask: np.ndarray,
-) -> Tuple[np.ma.masked_array, np.ma.masked_array]:
+) -> Tuple[np.ma.MaskedArray, np.ma.MaskedArray]:
     # the subset of the diagonal for the ref elements gives the number of alleles
     # for reference samples
     n_ref_alleles_vec = n_shared_alleles[idx_is_ref, idx_is_ref]

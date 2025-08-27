@@ -9,7 +9,7 @@ from str_sim_scorer.utils import (
     count_matching_alleles,
     scores_array_to_df,
 )
-from tests.test_utils import assert_masked_arrays_equal
+from tests.test_utils import assert_np_arrays_equal
 
 
 class TestCollectAlleles:
@@ -155,10 +155,10 @@ class TestCountSharedAlleles:
             dtype=np.uint16,
         )
 
-        np.testing.assert_equal(observed, expected)
+        assert_np_arrays_equal(observed, expected)
 
 
-class TestTanabeScore:
+class TestComputeScores:
     def test_compute_tanabe_score(self):
         alleles = pd.DataFrame(
             [
@@ -196,41 +196,118 @@ class TestTanabeScore:
 
         observed_n_loci_used, observed_scores = compute_scores(
             alleles,
-            algorithm="tanabe",
             sample_id_col_name="id",
             locus_col_name="locus",
             allele_col_name="allele",
             sample_ids=["a", "b", "c", "d"],
         )
 
-        expected_n_loci_used = np.array(
+        expected_n_loci_used = np.ma.masked_array(
             [
-                [4, 4, 4, 0],
-                [4, 5, 5, 0],
-                [4, 5, 6, 0],
-                [0, 0, 0, 1],
-            ],
-            dtype=np.float64,
-        )
-
-        expected_scores = np.ma.array(
-            [
-                [1, 8 / 12, 6 / 11, 0],
-                [8 / 12, 1, 10 / 13, 0],
-                [6 / 11, 10 / 13, 1, 0],
-                [0, 0, 0, 1],
+                [0, 4, 4, 0],
+                [4, 0, 5, 0],
+                [4, 5, 0, 0],
+                [0, 0, 0, 0],
             ],
             mask=[
-                [False, False, False, False],
-                [False, False, False, False],
-                [False, False, False, False],
-                [False, False, False, False],
+                [True, False, False, False],
+                [False, True, False, False],
+                [False, False, True, False],
+                [False, False, False, True],
             ],
+            fill_value=0,
+            dtype=np.int8,
+        )
+
+        expected_scores = np.ma.masked_array(
+            [
+                [0, 8 / 12, 6 / 11, 0],
+                [8 / 12, 0, 10 / 13, 0],
+                [6 / 11, 10 / 13, 0, 0],
+                [0, 0, 0, 0],
+            ],
+            mask=[
+                [True, False, False, False],
+                [False, True, False, False],
+                [False, False, True, False],
+                [False, False, False, True],
+            ],
+            fill_value=0,
             dtype=np.float64,
         )
 
-        np.testing.assert_equal(observed_n_loci_used, expected_n_loci_used)
-        np.testing.assert_equal(observed_scores, expected_scores)
+        assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
+        assert_np_arrays_equal(observed_scores, expected_scores)
+
+    def test_compute_tanabe_score_no_common_loci(self):
+        alleles = pd.DataFrame(
+            [
+                {"id": "a", "locus": "csf1po", "allele": "11"},
+                {"id": "b", "locus": "d13s317", "allele": "7.1"},
+                {"id": "c", "locus": "fga", "allele": "8"},
+            ],
+            dtype="category",
+        )
+
+        observed_n_loci_used, observed_scores = compute_scores(
+            alleles,
+            sample_id_col_name="id",
+            locus_col_name="locus",
+            allele_col_name="allele",
+            sample_ids=["a", "b", "c"],
+        )
+
+        expected_n_loci_used = np.ma.masked_array(
+            [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+            mask=[[True, False, False], [False, True, False], [False, False, True]],
+            fill_value=0,
+            dtype=np.int8,
+        )
+
+        expected_scores = np.ma.masked_array(
+            [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+            mask=[[True, False, False], [False, True, False], [False, False, True]],
+            fill_value=0,
+            dtype=np.float64,
+        )
+
+        assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
+        assert_np_arrays_equal(observed_scores, expected_scores)
+
+    def test_compute_tanabe_one_matching_allele_loci(self):
+        alleles = pd.DataFrame(
+            [
+                {"id": "a", "locus": "fga", "allele": "8"},
+                {"id": "b", "locus": "fga", "allele": "8"},
+                {"id": "c", "locus": "fga", "allele": "8"},
+            ],
+            dtype="category",
+        )
+
+        observed_n_loci_used, observed_scores = compute_scores(
+            alleles,
+            sample_id_col_name="id",
+            locus_col_name="locus",
+            allele_col_name="allele",
+            sample_ids=["a", "b", "c"],
+        )
+
+        expected_n_loci_used = np.ma.masked_array(
+            [[0, 1, 1], [1, 0, 1], [1, 1, 0]],
+            mask=[[True, False, False], [False, True, False], [False, False, True]],
+            fill_value=0,
+            dtype=np.int8,
+        )
+
+        expected_scores = np.ma.masked_array(
+            [[0, 1, 1], [1, 0, 1], [1, 1, 0]],
+            mask=[[True, False, False], [False, True, False], [False, False, True]],
+            fill_value=0,
+            dtype=np.float64,
+        )
+
+        assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
+        assert_np_arrays_equal(observed_scores, expected_scores)
 
     def test_compute_reference_score(self):
         alleles = pd.DataFrame(
@@ -269,7 +346,6 @@ class TestTanabeScore:
 
         observed_n_loci_used, observed_scores = compute_scores(
             alleles,
-            algorithm="masters_vs_reference",
             sample_id_col_name="id",
             locus_col_name="locus",
             allele_col_name="allele",
@@ -279,21 +355,22 @@ class TestTanabeScore:
 
         expected_n_loci_used = np.ma.array(
             [
+                [0, 0, 0, 0],
                 [4, 0, 6, 0],
-                [4, 0, 6, 0],
-                [4, 0, 6, 0],
+                [0, 0, 0, 0],
                 [4, 0, 6, 0],
             ],
             mask=[
-                [False, True, False, True],
-                [False, True, False, True],
-                [False, True, False, True],
-                [False, True, False, True],
+                [True, True, True, True],
+                [False, True, False, False],
+                [True, True, True, True],
+                [False, False, False, True],
             ],
+            fill_value=0,
             dtype=np.int8,
         )
 
-        expected_scores = np.ma.array(
+        expected_scores = np.ma.masked_array(
             [
                 [0, 0, 0, 0],
                 [4 / 6, 0, 5 / 7, 0],
@@ -302,15 +379,16 @@ class TestTanabeScore:
             ],
             mask=[
                 [True, True, True, True],
-                [False, True, False, True],
+                [False, True, False, False],
                 [True, True, True, True],
-                [False, True, False, True],
+                [False, False, False, True],
             ],
+            fill_value=0,
             dtype=np.float64,
         )
 
-        assert_masked_arrays_equal(observed_n_loci_used, expected_n_loci_used)
-        assert_masked_arrays_equal(observed_scores, expected_scores)
+        assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
+        assert_np_arrays_equal(observed_scores, expected_scores)
 
     def test_compute_no_references(self):
         alleles = pd.DataFrame(
@@ -323,7 +401,6 @@ class TestTanabeScore:
 
         observed_n_loci_used, observed_scores = compute_scores(
             alleles,
-            algorithm="masters_vs_reference",
             sample_id_col_name="id",
             locus_col_name="locus",
             allele_col_name="allele",
@@ -332,19 +409,21 @@ class TestTanabeScore:
         )
 
         expected_n_loci_used = np.ma.array(
-            [[0, 0], [0, 0]],
-            mask=[[True, True], [True, True]],
+            [[0, 1], [1, 0]],
+            mask=[[True, False], [False, True]],
+            fill_value=0,
             dtype=np.int8,
         )
 
-        expected_scores = np.ma.array(
+        expected_scores = np.ma.masked_array(
             [[0, 0], [0, 0]],
-            mask=[[True, True], [True, True]],
+            mask=[[True, False], [False, True]],
+            fill_value=0,
             dtype=np.float64,
         )
 
-        assert_masked_arrays_equal(observed_n_loci_used, expected_n_loci_used)
-        assert_masked_arrays_equal(observed_scores, expected_scores)
+        assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
+        assert_np_arrays_equal(observed_scores, expected_scores)
 
     def test_compute_both_references(self):
         alleles = pd.DataFrame(
@@ -357,7 +436,6 @@ class TestTanabeScore:
 
         observed_n_loci_used, observed_scores = compute_scores(
             alleles,
-            algorithm="masters_vs_reference",
             sample_id_col_name="id",
             locus_col_name="locus",
             allele_col_name="allele",
@@ -366,19 +444,21 @@ class TestTanabeScore:
         )
 
         expected_n_loci_used = np.ma.array(
-            [[1, 1], [1, 1]],
-            mask=[[False, False], [False, False]],
+            [[0, 0], [0, 0]],
+            mask=[[True, True], [True, True]],
+            fill_value=0,
             dtype=np.int8,
         )
 
-        expected_scores = np.ma.array(
+        expected_scores = np.ma.masked_array(
             [[0, 0], [0, 0]],
             mask=[[True, True], [True, True]],
+            fill_value=0,
             dtype=np.float64,
         )
 
-        assert_masked_arrays_equal(observed_n_loci_used, expected_n_loci_used)
-        assert_masked_arrays_equal(observed_scores, expected_scores)
+        assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
+        assert_np_arrays_equal(observed_scores, expected_scores)
 
     def test_compute_vs_references_no_allele_overlap(self):
         alleles = pd.DataFrame(
@@ -391,7 +471,6 @@ class TestTanabeScore:
 
         observed_n_loci_used, observed_scores = compute_scores(
             alleles,
-            algorithm="masters_vs_reference",
             sample_id_col_name="id",
             locus_col_name="locus",
             allele_col_name="allele",
@@ -400,19 +479,21 @@ class TestTanabeScore:
         )
 
         expected_n_loci_used = np.ma.array(
-            [[1, 0], [1, 0]],
-            mask=[[False, True], [False, True]],
+            [[0, 0], [1, 0]],
+            mask=[[True, True], [False, True]],
+            fill_value=0,
             dtype=np.int8,
         )
 
-        expected_scores = np.ma.array(
+        expected_scores = np.ma.masked_array(
             [[0, 0], [0, 0]],
             mask=[[True, True], [False, True]],
+            fill_value=0,
             dtype=np.float64,
         )
 
-        assert_masked_arrays_equal(observed_n_loci_used, expected_n_loci_used)
-        assert_masked_arrays_equal(observed_scores, expected_scores)
+        assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
+        assert_np_arrays_equal(observed_scores, expected_scores)
 
     def test_compute_vs_references_half_overlap(self):
         alleles = pd.DataFrame(
@@ -426,7 +507,6 @@ class TestTanabeScore:
 
         observed_n_loci_used, observed_scores = compute_scores(
             alleles,
-            algorithm="masters_vs_reference",
             sample_id_col_name="id",
             locus_col_name="locus",
             allele_col_name="allele",
@@ -435,19 +515,21 @@ class TestTanabeScore:
         )
 
         expected_n_loci_used = np.ma.array(
-            [[1, 0], [1, 0]],
-            mask=[[False, True], [False, True]],
+            [[0, 0], [1, 0]],
+            mask=[[True, True], [False, True]],
+            fill_value=0,
             dtype=np.int8,
         )
 
-        expected_scores = np.ma.array(
+        expected_scores = np.ma.masked_array(
             [[0, 0], [0.5, 0]],
             mask=[[True, True], [False, True]],
+            fill_value=0,
             dtype=np.float64,
         )
 
-        assert_masked_arrays_equal(observed_n_loci_used, expected_n_loci_used)
-        assert_masked_arrays_equal(observed_scores, expected_scores)
+        assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
+        assert_np_arrays_equal(observed_scores, expected_scores)
 
     def test_compute_vs_references_half_overlap_converse(self):
         alleles = pd.DataFrame(
@@ -461,7 +543,6 @@ class TestTanabeScore:
 
         observed_n_loci_used, observed_scores = compute_scores(
             alleles,
-            algorithm="masters_vs_reference",
             sample_id_col_name="id",
             locus_col_name="locus",
             allele_col_name="allele",
@@ -470,19 +551,21 @@ class TestTanabeScore:
         )
 
         expected_n_loci_used = np.ma.array(
-            [[0, 1], [0, 1]],
-            mask=[[True, False], [True, False]],
+            [[0, 1], [0, 0]],
+            mask=[[True, False], [True, True]],
+            fill_value=0,
             dtype=np.int8,
         )
 
-        expected_scores = np.ma.array(
+        expected_scores = np.ma.masked_array(
             [[0, 1.0], [0, 0]],
             mask=[[True, False], [True, True]],
+            fill_value=0,
             dtype=np.float64,
         )
 
-        assert_masked_arrays_equal(observed_n_loci_used, expected_n_loci_used)
-        assert_masked_arrays_equal(observed_scores, expected_scores)
+        assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
+        assert_np_arrays_equal(observed_scores, expected_scores)
 
     def test_compute_vs_references_full_allele_overlap(self):
         alleles = pd.DataFrame(
@@ -497,7 +580,6 @@ class TestTanabeScore:
 
         observed_n_loci_used, observed_scores = compute_scores(
             alleles,
-            algorithm="masters_vs_reference",
             sample_id_col_name="id",
             locus_col_name="locus",
             allele_col_name="allele",
@@ -511,14 +593,14 @@ class TestTanabeScore:
             dtype=np.int8,
         )
 
-        expected_scores = np.ma.array(
+        expected_scores = np.ma.masked_array(
             [[0, 0], [1.0, 0]],
             mask=[[True, True], [False, True]],
             dtype=np.float64,
         )
 
-        assert_masked_arrays_equal(observed_n_loci_used, expected_n_loci_used)
-        assert_masked_arrays_equal(observed_scores, expected_scores)
+        assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
+        assert_np_arrays_equal(observed_scores, expected_scores)
 
 
 class TestScoresToDataFrame:
@@ -561,7 +643,6 @@ class TestScoresToDataFrame:
 
         n_loci_used, tanabe_scores = compute_scores(
             df=alleles,
-            algorithm="tanabe",
             sample_id_col_name="id",
             locus_col_name="locus",
             allele_col_name="allele",
@@ -635,7 +716,6 @@ class TestScoresToDataFrame:
 
         n_loci_used, tanabe_scores = compute_scores(
             df=alleles,
-            algorithm="tanabe",
             sample_id_col_name="id",
             locus_col_name="locus",
             allele_col_name="allele",

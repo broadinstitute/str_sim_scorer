@@ -26,7 +26,7 @@ def assert_np_arrays_equal(
         raise AssertionError("arrays must have the same class")
 
     # mask
-    np.testing.assert_array_equal(x.mask, y.mask)
+    np.testing.assert_array_equal(x.mask, y.mask, err_msg="Masks are different")
 
     # fill value
     if x.fill_value != y.fill_value:
