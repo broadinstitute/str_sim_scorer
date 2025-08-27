@@ -221,10 +221,10 @@ class TestComputeScores:
 
         expected_scores = np.ma.masked_array(
             [
-                [0, 8 / 12, 6 / 11, 0],
-                [8 / 12, 0, 10 / 13, 0],
-                [6 / 11, 10 / 13, 0, 0],
-                [0, 0, 0, 0],
+                [0, 8 / 12, 6 / 11, np.NaN],
+                [8 / 12, 0, 10 / 13, np.NaN],
+                [6 / 11, 10 / 13, 0, np.NaN],
+                [np.NaN, np.NaN, np.NaN, 0],
             ],
             mask=[
                 [True, False, False, False],
@@ -258,14 +258,14 @@ class TestComputeScores:
         )
 
         expected_n_loci_used = np.ma.masked_array(
-            [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+            [[0, 0, 0], [0, 0, 0], [0, 0, 0]],
             mask=[[True, False, False], [False, True, False], [False, False, True]],
             fill_value=0,
             dtype=np.int8,
         )
 
         expected_scores = np.ma.masked_array(
-            [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+            [[0, np.NaN, np.NaN], [np.NaN, 0, np.NaN], [np.NaN, np.NaN, 0]],
             mask=[[True, False, False], [False, True, False], [False, False, True]],
             fill_value=0,
             dtype=np.float64,
@@ -373,9 +373,9 @@ class TestComputeScores:
         expected_scores = np.ma.masked_array(
             [
                 [0, 0, 0, 0],
-                [4 / 6, 0, 5 / 7, 0],
+                [4 / 6, 0, 5 / 7, np.NaN],
                 [0, 0, 0, 0],
-                [0 / 6, 0, 0 / 7, 0],
+                [0, np.NaN, 0, 0],
             ],
             mask=[
                 [True, True, True, True],
@@ -588,14 +588,16 @@ class TestComputeScores:
         )
 
         expected_n_loci_used = np.ma.array(
-            [[2, 0], [2, 0]],
-            mask=[[False, True], [False, True]],
+            [[0, 0], [2, 0]],
+            mask=[[True, True], [False, True]],
+            fill_value=0,
             dtype=np.int8,
         )
 
         expected_scores = np.ma.masked_array(
             [[0, 0], [1.0, 0]],
             mask=[[True, True], [False, True]],
+            fill_value=0,
             dtype=np.float64,
         )
 
@@ -604,7 +606,7 @@ class TestComputeScores:
 
 
 class TestScoresToDataFrame:
-    def test_scores_array_to_df(self):
+    def test_tanabe_scores_array_to_df(self):
         alleles = pd.DataFrame(
             [
                 # partial overlaps
@@ -641,7 +643,7 @@ class TestScoresToDataFrame:
 
         sample_ids = ["a", "b", "c", "d"]
 
-        n_loci_used, tanabe_scores = compute_scores(
+        n_loci_used, scores = compute_scores(
             df=alleles,
             sample_id_col_name="id",
             locus_col_name="locus",
@@ -650,11 +652,10 @@ class TestScoresToDataFrame:
         )
 
         observed = scores_array_to_df(
+            n_loci_used=n_loci_used,
+            scores=scores,
             sample_id_col_name="id",
             sample_ids=sample_ids,
-            n_loci_used=n_loci_used,
-            scores=tanabe_scores,
-            symmetric=False,
         )
 
         expected = pd.DataFrame(
@@ -666,18 +667,18 @@ class TestScoresToDataFrame:
                 {"id1": "b", "id2": "d", "n_loci_used": 0, "score": np.NaN},
                 {"id1": "c", "id2": "d", "n_loci_used": 0, "score": np.NaN},
             ]
-        ).astype({"n_loci_used": "uint16", "score": "float64"})
+        ).astype({"n_loci_used": "uint8", "score": "Float64"})
 
         expected["id1"] = pd.Categorical(
-            expected["id1"], categories=["a", "b", "c", "d"]
+            expected["id1"], categories=["a", "b", "c", "d"], ordered=True
         )
         expected["id2"] = pd.Categorical(
-            expected["id2"], categories=["a", "b", "c", "d"]
+            expected["id2"], categories=["a", "b", "c", "d"], ordered=True
         )
 
         pd.testing.assert_frame_equal(observed, expected)
 
-    def test_scores_array_to_df_symmetric(self):
+    def test_tanabe_scores_array_to_full_df(self):
         alleles = pd.DataFrame(
             [
                 # partial overlaps
@@ -714,7 +715,7 @@ class TestScoresToDataFrame:
 
         sample_ids = ["a", "b", "c", "d"]
 
-        n_loci_used, tanabe_scores = compute_scores(
+        n_loci_used, scores = compute_scores(
             df=alleles,
             sample_id_col_name="id",
             locus_col_name="locus",
@@ -723,11 +724,11 @@ class TestScoresToDataFrame:
         )
 
         observed = scores_array_to_df(
+            n_loci_used=n_loci_used,
+            scores=scores,
             sample_id_col_name="id",
             sample_ids=sample_ids,
-            n_loci_used=n_loci_used,
-            scores=tanabe_scores,
-            symmetric=True,
+            full=True,
         )
 
         expected = pd.DataFrame(
@@ -735,23 +736,173 @@ class TestScoresToDataFrame:
                 {"id1": "a", "id2": "b", "n_loci_used": 4, "score": 8 / 12},
                 {"id1": "a", "id2": "c", "n_loci_used": 4, "score": 6 / 11},
                 {"id1": "a", "id2": "d", "n_loci_used": 0, "score": np.NaN},
+                {"id1": "b", "id2": "a", "n_loci_used": 4, "score": 8 / 12},
                 {"id1": "b", "id2": "c", "n_loci_used": 5, "score": 10 / 13},
                 {"id1": "b", "id2": "d", "n_loci_used": 0, "score": np.NaN},
-                {"id1": "c", "id2": "d", "n_loci_used": 0, "score": np.NaN},
-                {"id1": "d", "id2": "c", "n_loci_used": 0, "score": np.NaN},
-                {"id1": "d", "id2": "b", "n_loci_used": 0, "score": np.NaN},
-                {"id1": "c", "id2": "b", "n_loci_used": 5, "score": 10 / 13},
-                {"id1": "d", "id2": "a", "n_loci_used": 0, "score": np.NaN},
                 {"id1": "c", "id2": "a", "n_loci_used": 4, "score": 6 / 11},
-                {"id1": "b", "id2": "a", "n_loci_used": 4, "score": 8 / 12},
+                {"id1": "c", "id2": "b", "n_loci_used": 5, "score": 10 / 13},
+                {"id1": "c", "id2": "d", "n_loci_used": 0, "score": np.NaN},
+                {"id1": "d", "id2": "a", "n_loci_used": 0, "score": np.NaN},
+                {"id1": "d", "id2": "b", "n_loci_used": 0, "score": np.NaN},
+                {"id1": "d", "id2": "c", "n_loci_used": 0, "score": np.NaN},
             ]
-        ).astype({"n_loci_used": "uint16", "score": "float64"})
+        ).astype({"n_loci_used": "uint8", "score": "Float64"})
 
         expected["id1"] = pd.Categorical(
-            expected["id1"], categories=["a", "b", "c", "d"]
+            expected["id1"], categories=["a", "b", "c", "d"], ordered=True
         )
         expected["id2"] = pd.Categorical(
-            expected["id2"], categories=["a", "b", "c", "d"]
+            expected["id2"], categories=["a", "b", "c", "d"], ordered=True
+        )
+
+        pd.testing.assert_frame_equal(observed, expected)
+
+    def test_mvr_scores_array_to_df(self):
+        alleles = pd.DataFrame(
+            [
+                # partial overlaps
+                {"id": "a", "locus": "csf1po", "allele": "11"},
+                {"id": "a", "locus": "csf1po", "allele": "12"},
+                {"id": "b", "locus": "csf1po", "allele": "12"},
+                {"id": "b", "locus": "csf1po", "allele": "9"},
+                {"id": "c", "locus": "csf1po", "allele": "9"},
+                # overlap, but no allele for "a"
+                {"id": "b", "locus": "d13s317", "allele": "7.1"},
+                {"id": "c", "locus": "d13s317", "allele": "7.1"},
+                # perfect overlap
+                {"id": "a", "locus": "fga", "allele": "8"},
+                {"id": "b", "locus": "fga", "allele": "8"},
+                {"id": "c", "locus": "fga", "allele": "8"},
+                # singular observation
+                {"id": "c", "locus": "penta_d", "allele": "12"},
+                # no overlap
+                {"id": "a", "locus": "penta_e", "allele": "5"},
+                {"id": "b", "locus": "penta_e", "allele": "5.1"},
+                {"id": "c", "locus": "penta_e", "allele": "5.2"},
+                # perfect multi-allelic overlap
+                {"id": "a", "locus": "tpox", "allele": "10"},
+                {"id": "a", "locus": "tpox", "allele": "12"},
+                {"id": "b", "locus": "tpox", "allele": "10"},
+                {"id": "b", "locus": "tpox", "allele": "12"},
+                {"id": "c", "locus": "tpox", "allele": "10"},
+                {"id": "c", "locus": "tpox", "allele": "12"},
+                # profile sharing no alleles with others
+                {"id": "d", "locus": "d7s820", "allele": "15"},
+            ],
+            dtype="category",
+        )
+
+        sample_ids = ["a", "b", "c", "d"]
+        reference_sample_ids = ["a", "c"]
+
+        n_loci_used, scores = compute_scores(
+            df=alleles,
+            sample_id_col_name="id",
+            locus_col_name="locus",
+            allele_col_name="allele",
+            sample_ids=sample_ids,
+            reference_sample_ids=reference_sample_ids,
+        )
+
+        observed = scores_array_to_df(
+            n_loci_used=n_loci_used,
+            scores=scores,
+            sample_id_col_name="id",
+            sample_ids=sample_ids,
+            reference_sample_ids=reference_sample_ids,
+        )
+
+        expected = pd.DataFrame(
+            [
+                {"id1": "b", "id2": "a", "n_loci_used": 4, "score": 4 / 6},
+                {"id1": "b", "id2": "c", "n_loci_used": 6, "score": 5 / 7},
+                {"id1": "b", "id2": "d", "n_loci_used": 0, "score": np.NaN},
+                {"id1": "d", "id2": "a", "n_loci_used": 4, "score": 0},
+                {"id1": "d", "id2": "c", "n_loci_used": 6, "score": 0},
+            ]
+        ).astype({"n_loci_used": "uint8", "score": "Float64"})
+
+        expected["id1"] = pd.Categorical(
+            expected["id1"], categories=["a", "b", "c", "d"], ordered=True
+        )
+        expected["id2"] = pd.Categorical(
+            expected["id2"], categories=["a", "b", "c", "d"], ordered=True
+        )
+
+        pd.testing.assert_frame_equal(observed, expected)
+
+    def test_mvr_scores_array_to_full_df(self):
+        alleles = pd.DataFrame(
+            [
+                # partial overlaps
+                {"id": "a", "locus": "csf1po", "allele": "11"},
+                {"id": "a", "locus": "csf1po", "allele": "12"},
+                {"id": "b", "locus": "csf1po", "allele": "12"},
+                {"id": "b", "locus": "csf1po", "allele": "9"},
+                {"id": "c", "locus": "csf1po", "allele": "9"},
+                # overlap, but no allele for "a"
+                {"id": "b", "locus": "d13s317", "allele": "7.1"},
+                {"id": "c", "locus": "d13s317", "allele": "7.1"},
+                # perfect overlap
+                {"id": "a", "locus": "fga", "allele": "8"},
+                {"id": "b", "locus": "fga", "allele": "8"},
+                {"id": "c", "locus": "fga", "allele": "8"},
+                # singular observation
+                {"id": "c", "locus": "penta_d", "allele": "12"},
+                # no overlap
+                {"id": "a", "locus": "penta_e", "allele": "5"},
+                {"id": "b", "locus": "penta_e", "allele": "5.1"},
+                {"id": "c", "locus": "penta_e", "allele": "5.2"},
+                # perfect multi-allelic overlap
+                {"id": "a", "locus": "tpox", "allele": "10"},
+                {"id": "a", "locus": "tpox", "allele": "12"},
+                {"id": "b", "locus": "tpox", "allele": "10"},
+                {"id": "b", "locus": "tpox", "allele": "12"},
+                {"id": "c", "locus": "tpox", "allele": "10"},
+                {"id": "c", "locus": "tpox", "allele": "12"},
+                # profile sharing no alleles with others
+                {"id": "d", "locus": "d7s820", "allele": "15"},
+            ],
+            dtype="category",
+        )
+
+        sample_ids = ["a", "b", "c", "d"]
+        reference_sample_ids = ["a", "c"]
+
+        n_loci_used, scores = compute_scores(
+            df=alleles,
+            sample_id_col_name="id",
+            locus_col_name="locus",
+            allele_col_name="allele",
+            sample_ids=sample_ids,
+            reference_sample_ids=reference_sample_ids,
+        )
+
+        observed = scores_array_to_df(
+            n_loci_used=n_loci_used,
+            scores=scores,
+            sample_id_col_name="id",
+            sample_ids=sample_ids,
+            reference_sample_ids=reference_sample_ids,
+            full=True,
+        )
+
+        expected = pd.DataFrame(
+            [
+                {"id1": "b", "id2": "a", "n_loci_used": 4, "score": 4 / 6},
+                {"id1": "b", "id2": "c", "n_loci_used": 6, "score": 5 / 7},
+                {"id1": "b", "id2": "d", "n_loci_used": 0, "score": np.NaN},
+                {"id1": "d", "id2": "a", "n_loci_used": 4, "score": 0},
+                {"id1": "d", "id2": "b", "n_loci_used": 0, "score": np.NaN},
+                {"id1": "d", "id2": "c", "n_loci_used": 6, "score": 0},
+            ]
+        ).astype({"n_loci_used": "uint8", "score": "Float64"})
+
+        expected["id1"] = pd.Categorical(
+            expected["id1"], categories=["a", "b", "c", "d"], ordered=True
+        )
+        expected["id2"] = pd.Categorical(
+            expected["id2"], categories=["a", "b", "c", "d"], ordered=True
         )
 
         pd.testing.assert_frame_equal(observed, expected)

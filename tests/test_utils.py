@@ -33,6 +33,6 @@ def assert_np_arrays_equal(
         raise AssertionError(f"Fill values differ: {x.fill_value} != {y.fill_value}")
 
     # data
-    np.testing.assert_array_equal(x.filled().data, y.filled().data, strict=strict)
+    np.testing.assert_array_equal(x.filled(), y.filled(), strict=strict)
 
     return None

@@ -180,18 +180,7 @@ def compute_scores(
     # track which sample IDs (in their provided order) are references
     idx_is_ref = df.dtypes[sample_id_col_name].categories.isin(reference_sample_ids)
 
-    tanabe_mask = np.logical_or(
-        np.eye(len(idx_is_ref), dtype=bool),  # i==j (self-comparison)
-        idx_is_ref[:, None] | idx_is_ref[None, :],  # either i,j is a ref
-    )
-
-    mvr_mask = np.logical_or(
-        np.eye(len(idx_is_ref), dtype=bool),  # i==j (self-comparison)
-        (idx_is_ref[:, None] | ~idx_is_ref[None, :]),  # i is ref, j is not
-    )
-
-    assert not (~tanabe_mask & ~mvr_mask).any()
-
+    mvr_mask, tanabe_mask = make_masks(idx_is_ref)
     output_mask = tanabe_mask & mvr_mask
 
     # count number of shared alleles across all loci for all pairs of samples
@@ -233,6 +222,19 @@ def compute_scores(
     )
 
     return n_loci_used, scores
+
+
+def make_masks(idx_is_ref):
+    tanabe_mask = np.logical_or(
+        np.eye(len(idx_is_ref), dtype=bool),  # i==j (self-comparison)
+        idx_is_ref[:, None] | idx_is_ref[None, :],  # either i,j is a ref
+    )
+    mvr_mask = np.logical_or(
+        np.eye(len(idx_is_ref), dtype=bool),  # i==j (self-comparison)
+        (idx_is_ref[:, None] | ~idx_is_ref[None, :]),  # i is ref, j is not
+    )
+    assert not (~tanabe_mask & ~mvr_mask).any()
+    return mvr_mask, tanabe_mask
 
 
 def compute_tanabe_scores(
@@ -287,13 +289,7 @@ def compute_tanabe_scores(
     )
 
     # calculate the Tanabe score
-    scores = np.divide(
-        2 * n_shared_alleles,
-        n_total_alleles,
-        out=np.zeros_like(n_total_alleles, dtype=np.float64),
-        where=n_total_alleles > 0,
-        dtype=np.float64,
-    )
+    scores = 2.0 * n_shared_alleles / n_total_alleles
 
     # calculate a symmetric array of the number of loci used in score calculation
     n_loci_used = np.sum(xz, axis=1).reshape(
@@ -337,53 +333,65 @@ def compute_master_vs_reference_scores(
 
 
 def scores_array_to_df(
+    n_loci_used: np.ma.MaskedArray,
+    scores: np.ma.MaskedArray,
     sample_id_col_name: str,
     sample_ids: List[str],
-    n_loci_used: np.ndarray,
-    scores: np.ndarray,
-    symmetric: bool = False,
+    reference_sample_ids: Optional[List[str]] = None,
+    full: bool = False,
 ) -> pd.DataFrame:
     """
-    Convert symmetric score matrices into a long-form Pandas DataFrame.
+    Convert n_loci_used and score matrices into a long-form Pandas DataFrame.
 
     :param sample_id_col_name: name of column for sample IDs
     :param sample_ids: list of sample IDs corresponding to matrix rows/columns
-    :param n_loci_used: symmetric array from `count_common_loci` (common loci count)
-    :param scores: array from `compute_tanabe_scores`
-    :param symmetric: if True, include both (id1, id2) and (id2, id1) rows
+    :param n_loci_used: n_loci_used array from `compute_scores` (common loci count)
+    :param scores: scores array from `compute_scores`
+    :param reference_sample_ids: a list of sample IDs that are for reference profiles
+    :param full: if True, include both (id1, id2) and (id2, id1) rows for pairs where
+    both represent a valid comparison (e.g. neither is a ref)
     :return: DataFrame with columns ```[
         '{sample_id_col_name}1',
         '{sample_id_col_name}2',
         'n_loci_used',
-        'tanabe_score'
+        'score'
     ]```
     """
 
-    i_upper, j_upper = np.triu_indices_from(scores, k=1)
-    sample_id1 = pd.Categorical.from_codes(i_upper, categories=sample_ids)
-    sample_id2 = pd.Categorical.from_codes(j_upper, categories=sample_ids)
+    if reference_sample_ids is None:
+        reference_sample_ids = []
 
-    df = pd.DataFrame(
-        {
-            f"{sample_id_col_name}1": sample_id1,
-            f"{sample_id_col_name}2": sample_id2,
-            "n_loci_used": n_loci_used[i_upper, j_upper],
-            "score": scores[i_upper, j_upper],
-        }
-    ).astype({"n_loci_used": "uint16", "score": "float64"})
+    sample_ids_cat = pd.CategoricalDtype(categories=sample_ids, ordered=True)
 
-    if symmetric:
-        df = pd.concat(
-            [
-                df,
-                df.rename(
-                    columns={
-                        f"{sample_id_col_name}1": f"{sample_id_col_name}2",
-                        f"{sample_id_col_name}2": f"{sample_id_col_name}1",
-                    }
-                )[::-1],
-            ],
-            ignore_index=True,
+    # track which sample IDs (in their provided order) are references
+    idx_is_ref = sample_ids_cat.categories.isin(reference_sample_ids)
+
+    mvr_mask, tanabe_mask = make_masks(idx_is_ref)
+
+    if not full:
+        tanabe_mask[np.tril_indices_from(tanabe_mask, k=-1)] = True
+
+    output_mask = tanabe_mask & mvr_mask
+    idx = np.where(~output_mask)
+
+    sample_ids_r = pd.Categorical.from_codes(
+        idx[0], categories=sample_ids, ordered=True
+    )
+    sample_ids_c = pd.Categorical.from_codes(
+        idx[1], categories=sample_ids, ordered=True
+    )
+
+    df = (
+        pd.DataFrame(
+            {
+                f"{sample_id_col_name}1": sample_ids_r,
+                f"{sample_id_col_name}2": sample_ids_c,
+                "n_loci_used": n_loci_used[idx].data,
+                "score": scores[idx].data,
+            }
         )
+        .astype({"n_loci_used": "uint8", "score": "Float64"})
+        .sort_values([f"{sample_id_col_name}1", f"{sample_id_col_name}2"])
+    )
 
     return df.reset_index(drop=True)  # pyright: ignore
