@@ -593,6 +593,225 @@ class TestStrSimScorer:
             expected["score"].to_numpy(dtype="float64", na_value=-1),
         )
 
+    def test_readme_ex_tanabe(self):
+        df = pd.DataFrame(
+            [
+                {
+                    "id": "sample1",
+                    "csf1po": "11, 13",
+                    "d13s317": "11, 12",
+                    "d16s539": "9, 12",
+                    "d18s51": "11, 19",
+                    "d21s11": "29, 31.2",
+                    "d3s1358": "17",
+                    "d5s818": "13",
+                    "d7s820": "10",
+                    "d8s1179": "12, 13",
+                    "fga": "24",
+                    "penta_d": "9, 12",
+                    "penta_e": "7, 13",
+                    "th01": "6, 8",
+                    "tpox": "11",
+                },
+                {
+                    "id": "sample2",
+                    "csf1po": "12",
+                    "d13s317": "11, 12",
+                    "d16s539": "8, 12",
+                    "d18s51": "17, 18",
+                    "d21s11": "28, 33.2",
+                    "d3s1358": "16",
+                    "d5s818": "11",
+                    "d7s820": "8, 13",
+                    "d8s1179": "9, 10",
+                    "fga": "21, 25",
+                    "penta_d": "9, 12",
+                    "penta_e": "7",
+                    "th01": "7, 9.3",
+                    "tpox": "8",
+                },
+                {
+                    "id": "sample3",
+                    "csf1po": "11, 12",
+                    "d13s317": "8",
+                    "d16s539": "11",
+                    "d18s51": "18",
+                    "d21s11": pd.NA,
+                    "d3s1358": "16",
+                    "d5s818": "10, 11",
+                    "d7s820": "12",
+                    "d8s1179": "11",
+                    "fga": "26",
+                    "penta_d": pd.NA,
+                    "penta_e": "13.1, 12.1",
+                    "th01": "6, 9.3",
+                    "tpox": "12",
+                },
+            ]
+        )
+
+        scorer = StrSimScorer(
+            df,
+            sample_id_col_name="id",
+            locus_col_names=[
+                "csf1po",
+                "d13s317",
+                "d16s539",
+                "d18s51",
+                "d21s11",
+                "d3s1358",
+                "d5s818",
+                "d7s820",
+                "d8s1179",
+                "fga",
+                "penta_d",
+                "penta_e",
+                "th01",
+                "tpox",
+            ],
+        )
+
+        observed = scorer.scores(output="df")
+
+        expected = pd.DataFrame(
+            [
+                {
+                    "id1": "sample1",
+                    "id2": "sample2",
+                    "n_loci_used": 14,
+                    "score": 0.2608695652173913,
+                },
+                {
+                    "id1": "sample1",
+                    "id2": "sample3",
+                    "n_loci_used": 12,
+                    "score": 0.11428571428571428,
+                },
+                {
+                    "id1": "sample2",
+                    "id2": "sample3",
+                    "n_loci_used": 12,
+                    "score": 0.2857142857142857,
+                },
+            ]
+        ).astype({"n_loci_used": "uint8", "score": "Float64"})
+
+        expected["id1"] = pd.Categorical(
+            expected["id1"],
+            categories=["sample1", "sample2", "sample3"],
+            ordered=True,
+        )
+        expected["id2"] = pd.Categorical(
+            expected["id2"],
+            categories=["sample1", "sample2", "sample3"],
+            ordered=True,
+        )
+
+        pd.testing.assert_frame_equal(observed, expected)
+
+    def test_readme_ex_ref(self):
+        df = pd.DataFrame(
+            [
+                {
+                    "id": "sample1",
+                    "is_ref": False,
+                    "csf1po": "11, 13",
+                    "d13s317": "11, 12",
+                    "d16s539": "9, 12",
+                    "d18s51": "11, 19",
+                    "d21s11": "29, 31.2",
+                    "d3s1358": "17",
+                    "d5s818": "13",
+                    "d7s820": "10",
+                    "d8s1179": "12, 13",
+                    "fga": "24",
+                    "penta_d": "9, 12",
+                    "penta_e": "7, 13",
+                    "th01": "6, 8",
+                    "tpox": "11",
+                },
+                {
+                    "id": "sample2",
+                    "is_ref": True,
+                    "csf1po": "12",
+                    "d13s317": "11, 12",
+                    "d16s539": "8, 12",
+                    "d18s51": "17, 18",
+                    "d21s11": "28, 33.2",
+                    "d3s1358": "16",
+                    "d5s818": "11",
+                    "d7s820": "8, 13",
+                    "d8s1179": "9, 10",
+                    "fga": "21, 25",
+                    "penta_d": "9, 12",
+                    "penta_e": "7",
+                    "th01": "7, 9.3",
+                    "tpox": "8",
+                },
+                {
+                    "id": "sample3",
+                    "is_ref": False,
+                    "csf1po": "11, 12",
+                    "d13s317": "8",
+                    "d16s539": "11",
+                    "d18s51": "18",
+                    "d21s11": pd.NA,
+                    "d3s1358": "16",
+                    "d5s818": "10, 11",
+                    "d7s820": "12",
+                    "d8s1179": "11",
+                    "fga": "26",
+                    "penta_d": pd.NA,
+                    "penta_e": "13.1, 12.1",
+                    "th01": "6, 9.3",
+                    "tpox": "12",
+                },
+            ]
+        )
+
+        scorer = StrSimScorer(
+            df,
+            sample_id_col_name="id",
+            locus_col_names=[
+                "csf1po",
+                "d13s317",
+                "d16s539",
+                "d18s51",
+                "d21s11",
+                "d3s1358",
+                "d5s818",
+                "d7s820",
+                "d8s1179",
+                "fga",
+                "penta_d",
+                "penta_e",
+                "th01",
+                "tpox",
+            ],
+            is_reference_col_name="is_ref",
+        )
+
+        observed_n_loci_used = scorer.n_loci_used()
+        observed_scores = scorer.scores(output="array")
+
+        expected_n_loci_used = np.ma.masked_array(
+            [[0, 14, 12], [0, 0, 0], [12, 14, 0]],
+            mask=[[True, False, False], [True, True, True], [False, False, True]],
+            fill_value=0,
+            dtype=np.int8,
+        )
+
+        expected_scores = np.ma.masked_array(
+            [[0, 6 / 23, 4 / 35], [0, 0, 0], [4 / 35, 5 / 23, 0]],
+            mask=[[True, False, False], [True, True, True], [False, False, True]],
+            fill_value=0,
+            dtype=np.float64,
+        )
+
+        assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
+        assert isinstance(observed_scores, np.ma.MaskedArray)
+        assert_np_arrays_equal(observed_scores, expected_scores)
+
     def test_properties(self):
         df = pd.DataFrame(
             [

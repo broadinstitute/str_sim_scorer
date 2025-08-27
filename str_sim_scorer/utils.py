@@ -306,7 +306,12 @@ def compute_tanabe_scores(
     )
 
     # calculate the Tanabe score
-    scores = 2.0 * n_shared_alleles / n_total_alleles
+    scores = np.divide(
+        2.0 * n_shared_alleles,
+        n_total_alleles,
+        out=np.full_like(n_shared_alleles, fill_value=np.nan, dtype=np.float64),
+        where=n_total_alleles != 0,
+    )
 
     # calculate a symmetric array of the number of loci used in score calculation
     n_loci_used = np.sum(xz, axis=1).reshape(
