@@ -55,9 +55,6 @@ class TestCollectAlleles:
             ]
         )
 
-        df = df.sort_values("id")
-        df["id"] = df["id"].astype("category")
-
         observed = collect_alleles(
             df,
             sample_id_col_name="id",
@@ -96,9 +93,11 @@ class TestCollectAlleles:
                 {"id": "b", "locus": "d21s11", "allele": "31.2"},
                 {"id": "b", "locus": "penta_d", "allele": "9"},
             ]
-        ).astype("category")
+        )
 
-        pd.testing.assert_frame_equal(observed, expected)
+        pd.testing.assert_frame_equal(
+            observed, expected, check_dtype=False, check_categorical=False
+        )
 
 
 class TestCountSharedAlleles:

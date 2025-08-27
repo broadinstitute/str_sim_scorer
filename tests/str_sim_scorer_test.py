@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 from str_sim_scorer.str_sim_scorer import StrSimScorer
+from tests.test_utils import assert_np_arrays_equal
 
 
 class TestStrSimScorer:
@@ -72,25 +73,25 @@ class TestStrSimScorer:
             ],
         )
 
-        observed_sample_ids = scorer.sample_ids()
         observed_n_loci_used = scorer.n_loci_used()
-        observed_n_shared_alleles = scorer.n_shared_alleles()
-        observed_total = scorer.n_total_alleles()
-        observed_tanabe_scores = scorer.tanabe_scores(output="array")
+        observed_tanabe_scores = scorer.scores(output="array")
 
-        expected_samples_ids = ["a", "b"]
-        expected_n_loci_used = np.array([[6, 2], [2, 3]])
-        expected_n_shared_alleles = np.array([[8, 1], [1, 6]])
-        expected_n_total_alleles = np.array([[16, 8], [8, 12]])
-        expected_tanabe_scores = np.array([[1.0, 0.25], [0.25, 1.0]])
-
-        np.testing.assert_array_equal(observed_sample_ids, expected_samples_ids)
-        np.testing.assert_array_equal(observed_n_loci_used, expected_n_loci_used)
-        np.testing.assert_array_equal(
-            observed_n_shared_alleles, expected_n_shared_alleles
+        expected_n_loci_used = np.ma.array(
+            [[0, 2], [2, 0]],
+            mask=[[True, False], [False, True]],
+            fill_value=0,
+            dtype=np.int8,
         )
-        np.testing.assert_array_equal(observed_total, expected_n_total_alleles)
-        np.testing.assert_array_equal(observed_tanabe_scores, expected_tanabe_scores)
+
+        expected_scores = np.ma.array(
+            [[0, 1 / 4], [1 / 4, 0]],
+            mask=[[True, False], [False, True]],
+            fill_value=0,
+            dtype=np.float64,
+        )
+
+        assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
+        assert_np_arrays_equal(observed_tanabe_scores, expected_scores)
 
     def test_compare_two_profiles_one_empty_as_array(self):
         df = pd.DataFrame(
@@ -155,25 +156,25 @@ class TestStrSimScorer:
             ],
         )
 
-        observed_sample_ids = scorer.sample_ids()
         observed_n_loci_used = scorer.n_loci_used()
-        observed_n_shared_alleles = scorer.n_shared_alleles()
-        observed_total = scorer.n_total_alleles()
-        observed_tanabe_scores = scorer.tanabe_scores(output="array")
+        observed_tanabe_scores = scorer.scores(output="array")
 
-        expected_samples_ids = ["a", "b"]
-        expected_n_loci_used = np.array([[6, 0], [0, 0]])
-        expected_n_shared_alleles = np.array([[8, 0], [0, 0]])
-        expected_n_total_alleles = np.array([[16, 0], [0, 0]])
-        expected_tanabe_scores = np.array([[1.0, 0], [0, 0.0]])
-
-        np.testing.assert_array_equal(observed_sample_ids, expected_samples_ids)
-        np.testing.assert_array_equal(observed_n_loci_used, expected_n_loci_used)
-        np.testing.assert_array_equal(
-            observed_n_shared_alleles, expected_n_shared_alleles
+        expected_n_loci_used = np.ma.array(
+            [[0, 0], [0, 0]],
+            mask=[[True, False], [False, True]],
+            fill_value=0,
+            dtype=np.int8,
         )
-        np.testing.assert_array_equal(observed_total, expected_n_total_alleles)
-        np.testing.assert_array_equal(observed_tanabe_scores, expected_tanabe_scores)
+
+        expected_scores = np.ma.array(
+            [[0, np.NaN], [np.NaN, 0]],
+            mask=[[True, False], [False, True]],
+            fill_value=0,
+            dtype=np.float64,
+        )
+
+        assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
+        assert_np_arrays_equal(observed_tanabe_scores, expected_scores)
 
     def test_compare_two_profiles_both_empty_as_array(self):
         df = pd.DataFrame(
@@ -238,25 +239,25 @@ class TestStrSimScorer:
             ],
         )
 
-        observed_sample_ids = scorer.sample_ids()
         observed_n_loci_used = scorer.n_loci_used()
-        observed_n_shared_alleles = scorer.n_shared_alleles()
-        observed_total = scorer.n_total_alleles()
-        observed_tanabe_scores = scorer.tanabe_scores(output="array")
+        observed_tanabe_scores = scorer.scores(output="array")
 
-        expected_samples_ids = ["a", "b"]
-        expected_n_loci_used = np.array([[0, 0], [0, 0]])
-        expected_n_shared_alleles = np.array([[0, 0], [0, 0]])
-        expected_n_total_alleles = np.array([[0, 0], [0, 0]])
-        expected_tanabe_scores = np.array([[0, 0], [0, 0]])
-
-        np.testing.assert_array_equal(observed_sample_ids, expected_samples_ids)
-        np.testing.assert_array_equal(observed_n_loci_used, expected_n_loci_used)
-        np.testing.assert_array_equal(
-            observed_n_shared_alleles, expected_n_shared_alleles
+        expected_n_loci_used = np.ma.array(
+            [[0, 0], [0, 0]],
+            mask=[[True, False], [False, True]],
+            fill_value=0,
+            dtype=np.int8,
         )
-        np.testing.assert_array_equal(observed_total, expected_n_total_alleles)
-        np.testing.assert_array_equal(observed_tanabe_scores, expected_tanabe_scores)
+
+        expected_scores = np.ma.array(
+            [[0, np.NaN], [np.NaN, 0]],
+            mask=[[True, False], [False, True]],
+            fill_value=0,
+            dtype=np.float64,
+        )
+
+        assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
+        assert_np_arrays_equal(observed_tanabe_scores, expected_scores)
 
     def test_compare_two_profiles_as_df(self):
         df = pd.DataFrame(
@@ -321,7 +322,7 @@ class TestStrSimScorer:
             ],
         )
 
-        observed = scorer.tanabe_scores(output="df")
+        observed = scorer.scores(output="df")
 
         expected = pd.DataFrame(
             [
@@ -330,33 +331,22 @@ class TestStrSimScorer:
                     "str_profile_id2": "b",
                     # csf1po and d21s11 are common loci
                     "n_loci_used": 2,
-                    # csf1po-12 is only shared allele
-                    "n_shared_alleles": 1,
-                    # csf1po*2+csf1po*2, d21s11+d21s11*3
-                    "n_total_alleles": 8,
                     # 2*1/8
                     "score": 0.25,
                 },
             ]
-        ).astype(
-            {
-                "n_loci_used": "uint16",
-                "n_shared_alleles": "uint16",
-                "n_total_alleles": "uint16",
-                "score": "float64",
-            }
-        )
+        ).astype({"n_loci_used": "uint8", "score": "Float64"})
 
         expected["str_profile_id1"] = pd.Categorical(
-            expected["str_profile_id1"], categories=["a", "b"]
+            expected["str_profile_id1"], categories=["a", "b"], ordered=True
         )
         expected["str_profile_id2"] = pd.Categorical(
-            expected["str_profile_id2"], categories=["a", "b"]
+            expected["str_profile_id2"], categories=["a", "b"], ordered=True
         )
 
         pd.testing.assert_frame_equal(observed, expected)
 
-    def test_compare_two_profiles_as_symmetric_df(self):
+    def test_compare_two_profiles_as_full_df(self):
         df = pd.DataFrame(
             [
                 {
@@ -419,38 +409,21 @@ class TestStrSimScorer:
             ],
         )
 
-        observed = scorer.tanabe_scores(output="symmetric_df")
+        observed = scorer.scores(output="full_df")
 
         expected = pd.DataFrame(
             [
-                {
-                    "id1": "a",
-                    "id2": "b",
-                    "n_loci_used": 2,
-                    "n_shared_alleles": 1,
-                    "n_total_alleles": 8,
-                    "score": 0.25,
-                },
-                {
-                    "id1": "b",
-                    "id2": "a",
-                    "n_loci_used": 2,
-                    "n_shared_alleles": 1,
-                    "n_total_alleles": 8,
-                    "score": 0.25,
-                },
+                {"id1": "a", "id2": "b", "n_loci_used": 2, "score": 0.25},
+                {"id1": "b", "id2": "a", "n_loci_used": 2, "score": 0.25},
             ]
-        ).astype(
-            {
-                "n_loci_used": "uint16",
-                "n_shared_alleles": "uint16",
-                "n_total_alleles": "uint16",
-                "score": "float64",
-            }
-        )
+        ).astype({"n_loci_used": "uint8", "score": "Float64"})
 
-        expected["id1"] = pd.Categorical(expected["id1"], categories=["a", "b"])
-        expected["id2"] = pd.Categorical(expected["id2"], categories=["a", "b"])
+        expected["id1"] = pd.Categorical(
+            expected["id1"], categories=["a", "b"], ordered=True
+        )
+        expected["id2"] = pd.Categorical(
+            expected["id2"], categories=["a", "b"], ordered=True
+        )
 
         pd.testing.assert_frame_equal(observed, expected)
 
@@ -536,7 +509,7 @@ class TestStrSimScorer:
             ],
         )
 
-        observed = scorer.tanabe_scores(output="df")
+        observed = scorer.scores(output="df")
 
         expected = pd.DataFrame(
             [
@@ -545,10 +518,6 @@ class TestStrSimScorer:
                     "id2": "b",
                     # csf1po and d21s11 are common loci
                     "n_loci_used": 2,
-                    # csf1po-12 is only shared allele
-                    "n_shared_alleles": 1,
-                    # csf1po*2+csf1po*2, d21s11+d21s11*3
-                    "n_total_alleles": 8,
                     # 2*1/8
                     "score": 0.25,
                 },
@@ -557,10 +526,6 @@ class TestStrSimScorer:
                     "id2": "c",
                     # csf1po is only common locus
                     "n_loci_used": 1,
-                    # csf1po-12 is only shared allele
-                    "n_shared_alleles": 1,
-                    # csf1po*2+csf1po*2
-                    "n_total_alleles": 4,
                     # 2*1/4
                     "score": 0.5,
                 },
@@ -569,25 +534,18 @@ class TestStrSimScorer:
                     "id2": "c",
                     # csf1po and penta_d are common loci
                     "n_loci_used": 2,
-                    # csf1po*2, penta_d
-                    "n_shared_alleles": 3,
-                    # csf1po*4+penta_d*2
-                    "n_total_alleles": 6,
                     # 2*3/6
                     "score": 1.0,
                 },
             ]
-        ).astype(
-            {
-                "n_loci_used": "uint16",
-                "n_shared_alleles": "uint16",
-                "n_total_alleles": "uint16",
-                "score": "float64",
-            }
-        )
+        ).astype({"n_loci_used": "uint8", "score": "Float64"})
 
-        expected["id1"] = pd.Categorical(expected["id1"], categories=["a", "b", "c"])
-        expected["id2"] = pd.Categorical(expected["id2"], categories=["a", "b", "c"])
+        expected["id1"] = pd.Categorical(
+            expected["id1"], categories=["a", "b", "c"], ordered=True
+        )
+        expected["id2"] = pd.Categorical(
+            expected["id2"], categories=["a", "b", "c"], ordered=True
+        )
 
         pd.testing.assert_frame_equal(observed, expected)
 
@@ -616,54 +574,43 @@ class TestStrSimScorer:
             ],
         )
 
-        observed = scorer.tanabe_scores(output="df")
-        expected = pd.read_parquet(test_data_path / "tanabe_scores_df.parquet")
+        observed = scorer.scores(output="df").astype(
+            {"str_profile_id1": "string", "str_profile_id2": "string"}
+        )
+        expected = pd.read_parquet(test_data_path / "large.parquet").astype(
+            {"str_profile_id1": "string", "str_profile_id2": "string"}
+        )
 
-        for c in observed.columns:  # pyright: ignore
-            # this is much faster than `assert_frame_equal` for this very long df
-            np.testing.assert_array_equal(observed[c], expected[c])
+        np.testing.assert_array_equal(
+            observed["str_profile_id1"], expected["str_profile_id1"]
+        )
+        np.testing.assert_array_equal(
+            observed["str_profile_id2"], expected["str_profile_id2"]
+        )
+        np.testing.assert_array_equal(observed["n_loci_used"], expected["n_loci_used"])
+
+        np.testing.assert_allclose(
+            observed["score"].to_numpy(dtype="float64", na_value=-1),
+            expected["score"].to_numpy(dtype="float64", na_value=-1),
+        )
 
     def test_properties(self):
         df = pd.DataFrame(
             [
-                {"id": "a", "locus1": "1,2", "locus2": "3"},
-                {"id": "b", "locus1": "2,3", "locus2": "4"},
-                {"id": "c", "locus1": "1", "locus2": pd.NA},
+                {"id": "a", "is_reference": False, "locus1": "1,2", "locus2": "3"},
+                {"id": "b", "is_reference": True, "locus1": "2,3", "locus2": "4"},
+                {"id": "c", "is_reference": False, "locus1": "1", "locus2": pd.NA},
             ]
         )
 
         scorer = StrSimScorer(
-            df, sample_id_col_name="id", locus_col_names=["locus1", "locus2"]
+            df,
+            sample_id_col_name="id",
+            locus_col_names=["locus1", "locus2"],
+            is_reference_col_name="is_reference",
         )
 
         assert scorer.n_profiles == 3
         assert scorer.n_loci == 2
-        assert scorer.sample_ids() == ["a", "b", "c"]
-
-    def test_cache_clearing(self):
-        df = pd.DataFrame(
-            [
-                {"id": "a", "locus1": "1,2"},
-                {"id": "b", "locus1": "2,3"},
-            ]
-        )
-
-        scorer = StrSimScorer(df, sample_id_col_name="id", locus_col_names=["locus1"])
-
-        # Compute some results to populate cache
-        _ = scorer.alleles()
-        _ = scorer.n_shared_alleles()
-        _ = scorer.tanabe_scores(output="array")
-
-        # Verify cache is populated
-        assert scorer._alleles is not None
-        assert scorer._n_shared_alleles is not None
-        assert scorer._tanabe_scores is not None
-
-        # Clear cache
-        scorer.empty()
-
-        # Verify cache is cleared
-        assert scorer._alleles is None
-        assert scorer._n_shared_alleles is None
-        assert scorer._tanabe_scores is None
+        assert scorer.sample_ids == ["a", "b", "c"]
+        assert scorer.reference_sample_ids == ["b"]
