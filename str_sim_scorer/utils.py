@@ -4,7 +4,7 @@ import logging
 import warnings
 from concurrent.futures import ThreadPoolExecutor
 from math import ceil
-from typing import List, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -158,9 +158,9 @@ def compute_scores(
 ) -> Tuple[np.ma.MaskedArray, np.ma.MaskedArray]:
     """
     Given a long data frame with columns for ID (i.e. sample ID), STR locus name (e.g.
-    "tpox"), and count of a single allele (e.g. "11.1"), construct symmetric numpy
-    arrays counting the common loci and total alleles at those loci for all pairs of
-    samples.
+    "tpox"), and count of a single allele (e.g. "11.1"), construct numpy arrays counting
+    the loci available used to compare each pair of samples and the similarity score
+    (Tanabe or masters vs. reference depending on the pair).
 
     :param df: a data frame prepared by `collect_alleles`
     :param sample_id_col_name: name of column containing a sample ID
@@ -169,8 +169,8 @@ def compute_scores(
     :param sample_ids: list of sample IDs (the output array rows/cols will be ordered
     by this list)
     :param reference_sample_ids: a list of sample IDs that are for reference profiles
-    :return: a tuple of (1) masked array counting common loci for pairs of samples and
-    (2) masked array of scores
+    :return: a tuple of (1) masked array counting loci used for pairs of samples and (2)
+    masked array of scores
     """
 
     if reference_sample_ids is None:
@@ -186,7 +186,11 @@ def compute_scores(
     # track which sample IDs (in their provided order) are references
     idx_is_ref = df.dtypes[sample_id_col_name].categories.isin(reference_sample_ids)
 
+    # make masks for cells (pairs of samples) that are irrelevant under the two scoring
+    # modes
     mvr_mask, tanabe_mask = make_masks(idx_is_ref)
+
+    # combined mask for the final matrices (n_loci_used and scores)
     output_mask = tanabe_mask & mvr_mask
 
     # count number of shared alleles across all loci for all pairs of samples
@@ -194,6 +198,7 @@ def compute_scores(
         df, sample_id_col_name, locus_col_name, allele_col_name, sample_ids
     )
 
+    # compute Tanabe scores for pairs of non-reference samples
     n_loci_used_tanabe, scores_tanabe = compute_tanabe_scores(
         df.loc[~df[sample_id_col_name].isin(reference_sample_ids)],
         sample_id_col_name,
@@ -206,6 +211,7 @@ def compute_scores(
     if len(reference_sample_ids) == 0:
         return n_loci_used_tanabe, scores_tanabe
 
+    # compute masters vs. reference scores
     n_loci_used_mvr, scores_mvr = compute_master_vs_reference_scores(
         df,
         sample_id_col_name,
@@ -215,6 +221,7 @@ def compute_scores(
         mask=mvr_mask,
     )
 
+    # take the union of the matrices under the two modes
     n_loci_used = np.ma.masked_array(
         n_loci_used_mvr.filled(0) + n_loci_used_tanabe.filled(0),
         mask=output_mask,
@@ -230,16 +237,36 @@ def compute_scores(
     return n_loci_used, scores
 
 
-def make_masks(idx_is_ref):
+def make_masks(idx_is_ref: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Construct masks for the two different STR profile similarity algorithms/scoring
+    modes based on which sample IDs (i.e. the rows/cols of the similarity matrix being
+    created) are references.
+
+    :param idx_is_ref: a numpy array of booleans, where the nth item is True if
+    `sample_ids[n]` is a reference
+    :return: a tuple of boolean ndarrays to be used as masks in numpy masked arrays for
+    (1) cells calculable using the Tanabe algorithm, and (2) cells calculable using the
+    masters vs. reference algorithm
+    """
+
+    # cell is True when it's NOT a pair of samples that can be calculated using Tanabe
+    # scoring
     tanabe_mask = np.logical_or(
         np.eye(len(idx_is_ref), dtype=bool),  # i==j (self-comparison)
         idx_is_ref[:, None] | idx_is_ref[None, :],  # either i,j is a ref
     )
+
+    # cell is True when it's NOT a pair of samples that can be calculated using masters
+    # vs. references scoring
     mvr_mask = np.logical_or(
         np.eye(len(idx_is_ref), dtype=bool),  # i==j (self-comparison)
         (idx_is_ref[:, None] | ~idx_is_ref[None, :]),  # i is ref, j is not
     )
+
+    # there should be no pair of sample that's calculable both ways
     assert not (~tanabe_mask & ~mvr_mask).any()
+
     return mvr_mask, tanabe_mask
 
 
@@ -251,6 +278,25 @@ def compute_tanabe_scores(
     n_shared_alleles: np.ndarray,
     mask: np.ndarray,
 ) -> Tuple[np.ma.MaskedArray, np.ma.MaskedArray]:
+    """
+    Given a long data frame with columns for ID (i.e. sample ID), STR locus name (e.g.
+    "tpox"), and count of a single allele (e.g. "11.1"), construct numpy arrays counting
+    the loci available used to compare each pair of samples and the Tanabe score for
+    pairs of samples where neither is a reference.
+
+    :param df: a data frame prepared by `collect_alleles`
+    :param sample_id_col_name: name of column containing a sample ID
+    :param locus_col_name: name of column containing an STR locus name
+    :param sample_ids: list of sample IDs (the output array rows/cols will be ordered
+    by this list)
+    :param n_shared_alleles: an array counting the number of common/shared alleles for
+    pairs of samples across all loci
+    :param mask: mask for pairs of samples that aren't relevant for Tanabe score
+    calcuation (i.e. one of them is a reference)
+    :return: a tuple of (1) masked array counting loci used for pairs of samples and (2)
+    masked array of Tanabe scores
+    """
+
     locus_presence = df.copy()
 
     # create indicator of there being at least one allele at a locus+sample
@@ -332,6 +378,26 @@ def compute_master_vs_reference_scores(
     n_shared_alleles: np.ndarray,
     mask: np.ndarray,
 ) -> Tuple[np.ma.MaskedArray, np.ma.MaskedArray]:
+    """
+    Given a long data frame with columns for ID (i.e. sample ID), STR locus name (e.g.
+    "tpox"), and count of a single allele (e.g. "11.1"), construct numpy arrays counting
+    the loci available used to compare each pair of samples and the masters vs.
+    reference similarity score for pairs of samples where the second of which is a
+    reference.
+
+    :param df: a data frame prepared by `collect_alleles`
+    :param sample_id_col_name: name of column containing a sample ID
+    :param locus_col_name: name of column containing an STR locus name
+    :param idx_is_ref: a numpy array of booleans, where the nth item is True if
+    `sample_ids[n]` is a reference
+    :param n_shared_alleles: an array counting the number of common/shared alleles for
+    pairs of samples across all loci
+    :param mask: mask for pairs of samples that aren't relevant for masters vs.
+    reference score calcuation
+    :return: a tuple of (1) masked array counting loci used for pairs of samples and (2)
+    masked array of masters vs. reference scores
+    """
+
     # the subset of the diagonal for the ref elements gives the number of alleles
     # for reference samples
     n_ref_alleles_vec = n_shared_alleles[idx_is_ref, idx_is_ref]
@@ -383,16 +449,20 @@ def scores_array_to_df(
     if reference_sample_ids is None:
         reference_sample_ids = []
 
+    # ensure sample IDs are categorical
     sample_ids_cat = pd.CategoricalDtype(categories=sample_ids, ordered=True)
 
-    # track which sample IDs (in their provided order) are references
+    # track which sample IDs (in their natural order) are references
     idx_is_ref = sample_ids_cat.categories.isin(reference_sample_ids)
 
+    # reconstruct the masks the same way they were done during scoring
     mvr_mask, tanabe_mask = make_masks(idx_is_ref)
 
     if not full:
+        # only use one of the triangular matrices for the Tanabe-scored pairs
         tanabe_mask[np.tril_indices_from(tanabe_mask, k=-1)] = True
 
+    # get the final list of indexes for cells to be included in the returned data frame
     output_mask = tanabe_mask & mvr_mask
     idx = np.where(~output_mask)
 

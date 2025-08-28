@@ -11,10 +11,6 @@ from str_sim_scorer.utils import collect_alleles, compute_scores, scores_array_t
 class StrSimScorer:
     """
     A class for performing STR (Short Tandem Repeat) profile comparisons.
-
-    This class provides an object-oriented interface for computing Tanabe scores
-    between STR profiles, encapsulating the data processing pipeline and allowing
-    for reuse of intermediate results.
     """
 
     def __init__(
@@ -60,11 +56,7 @@ class StrSimScorer:
 
     def n_loci_used(self) -> np.ma.MaskedArray:
         """
-        Count common loci between all pairs of profiles.
-
-        Computes a symmetric matrix where element (i,j) represents the number
-        of loci where both profiles i and j have data. This isn't used in Tanabe score
-        calculation but quantifies the available evidence for the calculation.
+        Count the number of loci used in score calculation for all pairs of profiles.
 
         :return: Symmetric matrix of common loci counts
         """
@@ -75,15 +67,15 @@ class StrSimScorer:
         self, output: Literal["array", "df", "full_df"]
     ) -> Union[np.ma.MaskedArray, pd.DataFrame]:
         """
-        Compute similarity scores for all profile pairs using the Tanabe/"non-empty
-        markers" model.
+        Compute similarity scores for all profile pairs using the either they Tanabe or
+        masters vs. reference algorithm, depending on the pair of samples.
 
-        :param output: Output format (DataFrame outputs include columns for all matrices
-        and not juist the scores)
-            - 'array' for symmetric matrix
-            - 'df' for a long DataFrame (just one of the triangulars of the array)
-            - 'full_df' for a long DataFrame (both triangulars)
-        :return: Tanabe scores in the requested format
+        :param output: Output format
+            - 'array' for a masked numpy array
+            - 'df' for a long DataFrame
+            - 'full_df' for a long DataFrame, including mirrors of rows where the scores
+              of i,j and j,i are equivalent (i.e. the Tanabe scores)
+        :return: scores (and number of loci used) in the requested format
         """
 
         if output == "array":
@@ -109,7 +101,7 @@ class StrSimScorer:
     @property
     def n_profiles(self) -> int:
         """
-        Get the number of profiles in the dataset.
+        Get the number of samples/STR profiles in the dataset.
 
         :return: Number of unique profiles
         """
