@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "str_sim_scorer"
-version = "3.0.1"
+version = "3.0.2"
 description = ""
 authors = ["Devin McCabe <dmccabe@broadinstitute.org>"]
 readme = "README.md"

@@ -407,11 +407,16 @@ def compute_master_vs_reference_scores(
     n_ref_alleles[:, idx_is_ref] = n_ref_alleles_vec
 
     # calculate the query vs. master scores
-    scores = n_shared_alleles / n_ref_alleles
+    scores = np.divide(
+        n_shared_alleles,
+        n_ref_alleles,
+        out=np.full_like(n_shared_alleles, fill_value=np.nan, dtype=np.float64),
+        where=n_ref_alleles != 0,
+    )
 
     # can do a direct count of unique loci for reference samples
     n_loci_used_vec = np.array(
-        df.groupby(sample_id_col_name)[locus_col_name].nunique()
+        df.groupby(sample_id_col_name, observed=False)[locus_col_name].nunique()
     )[idx_is_ref]
     n_loci_used = np.zeros_like(n_shared_alleles, dtype=np.int8)
     n_loci_used[:, idx_is_ref] = n_loci_used_vec[None, :]
