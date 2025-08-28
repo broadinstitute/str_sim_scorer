@@ -341,10 +341,10 @@ class TestStrSimScorer:
         ).astype({"n_loci_used": "uint8", "score": "Float64"})
 
         expected["str_profile_id1"] = pd.Categorical(
-            expected["str_profile_id1"], categories=["a", "b"], ordered=True
+            expected["str_profile_id1"], categories=["a", "b"]
         )
         expected["str_profile_id2"] = pd.Categorical(
-            expected["str_profile_id2"], categories=["a", "b"], ordered=True
+            expected["str_profile_id2"], categories=["a", "b"]
         )
 
         pd.testing.assert_frame_equal(observed, expected)
@@ -421,12 +421,8 @@ class TestStrSimScorer:
             ]
         ).astype({"n_loci_used": "uint8", "score": "Float64"})
 
-        expected["id1"] = pd.Categorical(
-            expected["id1"], categories=["a", "b"], ordered=True
-        )
-        expected["id2"] = pd.Categorical(
-            expected["id2"], categories=["a", "b"], ordered=True
-        )
+        expected["id1"] = pd.Categorical(expected["id1"], categories=["a", "b"])
+        expected["id2"] = pd.Categorical(expected["id2"], categories=["a", "b"])
 
         pd.testing.assert_frame_equal(observed, expected)
 
@@ -543,12 +539,8 @@ class TestStrSimScorer:
             ]
         ).astype({"n_loci_used": "uint8", "score": "Float64"})
 
-        expected["id1"] = pd.Categorical(
-            expected["id1"], categories=["a", "b", "c"], ordered=True
-        )
-        expected["id2"] = pd.Categorical(
-            expected["id2"], categories=["a", "b", "c"], ordered=True
-        )
+        expected["id1"] = pd.Categorical(expected["id1"], categories=["a", "b", "c"])
+        expected["id2"] = pd.Categorical(expected["id2"], categories=["a", "b", "c"])
 
         pd.testing.assert_frame_equal(observed, expected)
 
@@ -697,14 +689,10 @@ class TestStrSimScorer:
         ).astype({"n_loci_used": "uint8", "score": "Float64"})
 
         expected["id1"] = pd.Categorical(
-            expected["id1"],
-            categories=["sample1", "sample2", "sample3"],
-            ordered=True,
+            expected["id1"], categories=["sample1", "sample2", "sample3"]
         )
         expected["id2"] = pd.Categorical(
-            expected["id2"],
-            categories=["sample1", "sample2", "sample3"],
-            ordered=True,
+            expected["id2"], categories=["sample1", "sample2", "sample3"]
         )
 
         pd.testing.assert_frame_equal(observed, expected)

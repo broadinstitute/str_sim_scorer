@@ -669,10 +669,10 @@ class TestScoresToDataFrame:
         ).astype({"n_loci_used": "uint8", "score": "Float64"})
 
         expected["id1"] = pd.Categorical(
-            expected["id1"], categories=["a", "b", "c", "d"], ordered=True
+            expected["id1"], categories=["a", "b", "c", "d"]
         )
         expected["id2"] = pd.Categorical(
-            expected["id2"], categories=["a", "b", "c", "d"], ordered=True
+            expected["id2"], categories=["a", "b", "c", "d"]
         )
 
         pd.testing.assert_frame_equal(observed, expected)
@@ -748,10 +748,10 @@ class TestScoresToDataFrame:
         ).astype({"n_loci_used": "uint8", "score": "Float64"})
 
         expected["id1"] = pd.Categorical(
-            expected["id1"], categories=["a", "b", "c", "d"], ordered=True
+            expected["id1"], categories=["a", "b", "c", "d"]
         )
         expected["id2"] = pd.Categorical(
-            expected["id2"], categories=["a", "b", "c", "d"], ordered=True
+            expected["id2"], categories=["a", "b", "c", "d"]
         )
 
         pd.testing.assert_frame_equal(observed, expected)
@@ -822,10 +822,10 @@ class TestScoresToDataFrame:
         ).astype({"n_loci_used": "uint8", "score": "Float64"})
 
         expected["id1"] = pd.Categorical(
-            expected["id1"], categories=["a", "b", "c", "d"], ordered=True
+            expected["id1"], categories=["a", "b", "c", "d"]
         )
         expected["id2"] = pd.Categorical(
-            expected["id2"], categories=["a", "b", "c", "d"], ordered=True
+            expected["id2"], categories=["a", "b", "c", "d"]
         )
 
         pd.testing.assert_frame_equal(observed, expected)
@@ -898,10 +898,10 @@ class TestScoresToDataFrame:
         ).astype({"n_loci_used": "uint8", "score": "Float64"})
 
         expected["id1"] = pd.Categorical(
-            expected["id1"], categories=["a", "b", "c", "d"], ordered=True
+            expected["id1"], categories=["a", "b", "c", "d"]
         )
         expected["id2"] = pd.Categorical(
-            expected["id2"], categories=["a", "b", "c", "d"], ordered=True
+            expected["id2"], categories=["a", "b", "c", "d"]
         )
 
         pd.testing.assert_frame_equal(observed, expected)

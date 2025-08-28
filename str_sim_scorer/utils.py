@@ -27,7 +27,9 @@ def collect_alleles(
 
     # save the sample IDs as a category now incase `alleles` end up having zero rows
     sample_id_dtype = pd.CategoricalDtype(
-        categories=df[sample_id_col_name].drop_duplicates(), ordered=True
+        categories=df.sort_values(sample_id_col_name)[
+            sample_id_col_name
+        ].drop_duplicates()
     )
 
     # get all allele counts as a long data frame (one allele per profile-locus)
@@ -180,7 +182,7 @@ def compute_scores(
         # force sample IDs to be categories in the provided order (for consistent
         # pivoting)
         df[sample_id_col_name] = pd.Categorical(
-            df[sample_id_col_name], categories=sample_ids, ordered=True
+            df[sample_id_col_name], categories=sample_ids
         )
 
     # track which sample IDs (in their provided order) are references
@@ -450,7 +452,7 @@ def scores_array_to_df(
         reference_sample_ids = []
 
     # ensure sample IDs are categorical
-    sample_ids_cat = pd.CategoricalDtype(categories=sample_ids, ordered=True)
+    sample_ids_cat = pd.CategoricalDtype(categories=sample_ids)
 
     # track which sample IDs (in their natural order) are references
     idx_is_ref = sample_ids_cat.categories.isin(reference_sample_ids)
@@ -466,12 +468,8 @@ def scores_array_to_df(
     output_mask = tanabe_mask & mvr_mask
     idx = np.where(~output_mask)
 
-    sample_ids_r = pd.Categorical.from_codes(
-        idx[0], categories=sample_ids, ordered=True
-    )
-    sample_ids_c = pd.Categorical.from_codes(
-        idx[1], categories=sample_ids, ordered=True
-    )
+    sample_ids_r = pd.Categorical.from_codes(idx[0], categories=sample_ids)
+    sample_ids_c = pd.Categorical.from_codes(idx[1], categories=sample_ids)
 
     df = (
         pd.DataFrame(
