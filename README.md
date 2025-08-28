@@ -2,8 +2,7 @@ from str_sim_scorer import StrSimScorer
 
 # STR Similarity Scorer
 
-This repository contains a Python package to compute the [Tanabe score](https://www.cellosaurus.org/str-search/help.html) for pairs of records in an input data frame, some of which may be optionally specified as reference profiles. 
-
+This repository contains a Python package to compute the [similarity score](https://www.cellosaurus.org/str-search/help.html) for pairs of records in an input data frame, some of which may be optionally specified as reference profiles.
 
 This package computes the number of matching and total alleles and common loci largely through matrix algebra, so it's fast enough to be run on thousands of samples (millions of pairs).
 
