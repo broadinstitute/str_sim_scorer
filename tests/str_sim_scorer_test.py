@@ -800,6 +800,105 @@ class TestStrSimScorer:
         assert isinstance(observed_scores, np.ma.MaskedArray)
         assert_np_arrays_equal(observed_scores, expected_scores)
 
+    def test_real_vs_reference(self):
+        df = pd.DataFrame(
+            [
+                {
+                    "str_profile_id": "STR-f1Q2i1",
+                    "is_reference": True,
+                    "patient_id": None,
+                    "csf1po": "10, 12",
+                    "d13s317": "11",
+                    "d16s539": "9, 12",
+                    "d18s51": "13, 14",
+                    "d3s1358": "16",
+                    "d5s818": "10, 13",
+                    "d7s820": "10",
+                    "d8s1179": "10, 15",
+                    "fga": "22, 26",
+                    "penta_d": "10, 12",
+                    "penta_e": "5, 14",
+                    "th01": "7, 9",
+                    "tpox": "8",
+                    "vwa": "14, 18",
+                    "screen_sequence": None,
+                    "blacklist": False,
+                    "patient_id_model_condition": "PT-OqrZ3f",
+                    "blacklist_omics": False,
+                    "patient_id_sequencing_alignment": None,
+                    "patient_id_screen_sequence": None,
+                },
+                {
+                    "str_profile_id": "STR-FCQzJW",
+                    "is_reference": False,
+                    "patient_id": None,
+                    "csf1po": "10, 12",
+                    "d13s317": "11",
+                    "d16s539": "9, 12",
+                    "d18s51": "13, 14",
+                    "d3s1358": "16",
+                    "d5s818": "10, 13",
+                    "d7s820": "10",
+                    "d8s1179": "10, 15",
+                    "fga": "26, 22",
+                    "penta_d": "9, 11",
+                    "penta_e": "5.1",
+                    "th01": "7, 9",
+                    "tpox": "8",
+                    "vwa": None,
+                    "screen_sequence": None,
+                    "blacklist": False,
+                    "patient_id_model_condition": None,
+                    "blacklist_omics": False,
+                    "patient_id_sequencing_alignment": "PT-OqrZ3f",
+                    "patient_id_screen_sequence": None,
+                },
+            ]
+        )
+
+        scorer = StrSimScorer(
+            df,
+            sample_id_col_name="str_profile_id",
+            locus_col_names=[
+                "csf1po",
+                "d13s317",
+                "d16s539",
+                "d18s51",
+                "d3s1358",
+                "d5s818",
+                "d7s820",
+                "d8s1179",
+                "fga",
+                "penta_d",
+                "penta_e",
+                "th01",
+                "tpox",
+                "vwa",
+            ],
+            is_reference_col_name="is_reference",
+        )
+
+        observed_n_loci_used = scorer.n_loci_used()
+        observed_scores = scorer.scores(output="array")
+
+        expected_n_loci_used = np.ma.masked_array(
+            [[0, 14], [0, 0]],
+            mask=[[True, False], [True, True]],
+            fill_value=0,
+            dtype=np.int8,
+        )
+
+        expected_scores = np.ma.masked_array(
+            [[0, 18 / 24], [0, 0]],
+            mask=[[True, False], [True, True]],
+            fill_value=0,
+            dtype=np.float64,
+        )
+
+        assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
+        assert isinstance(observed_scores, np.ma.MaskedArray)
+        assert_np_arrays_equal(observed_scores, expected_scores)
+
     def test_properties(self):
         df = pd.DataFrame(
             [
