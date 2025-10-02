@@ -151,7 +151,7 @@ class TestCountSharedAlleles:
                 [3, 5, 7, 0],
                 [0, 0, 0, 1],
             ],
-            dtype=np.uint16,
+            dtype=np.uint8,
         )
 
         assert_np_arrays_equal(observed, expected)
@@ -215,7 +215,7 @@ class TestComputeScores:
                 [False, False, False, True],
             ],
             fill_value=0,
-            dtype=np.int8,
+            dtype=np.uint8,
         )
 
         expected_scores = np.ma.masked_array(
@@ -232,7 +232,7 @@ class TestComputeScores:
                 [False, False, False, True],
             ],
             fill_value=0,
-            dtype=np.float64,
+            dtype=np.float16,
         )
 
         assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
@@ -260,14 +260,14 @@ class TestComputeScores:
             [[0, 0, 0], [0, 0, 0], [0, 0, 0]],
             mask=[[True, False, False], [False, True, False], [False, False, True]],
             fill_value=0,
-            dtype=np.int8,
+            dtype=np.uint8,
         )
 
         expected_scores = np.ma.masked_array(
             [[0, np.NaN, np.NaN], [np.NaN, 0, np.NaN], [np.NaN, np.NaN, 0]],
             mask=[[True, False, False], [False, True, False], [False, False, True]],
             fill_value=0,
-            dtype=np.float64,
+            dtype=np.float16,
         )
 
         assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
@@ -295,14 +295,14 @@ class TestComputeScores:
             [[0, 1, 1], [1, 0, 1], [1, 1, 0]],
             mask=[[True, False, False], [False, True, False], [False, False, True]],
             fill_value=0,
-            dtype=np.int8,
+            dtype=np.uint8,
         )
 
         expected_scores = np.ma.masked_array(
             [[0, 1, 1], [1, 0, 1], [1, 1, 0]],
             mask=[[True, False, False], [False, True, False], [False, False, True]],
             fill_value=0,
-            dtype=np.float64,
+            dtype=np.float16,
         )
 
         assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
@@ -366,7 +366,7 @@ class TestComputeScores:
                 [False, False, False, True],
             ],
             fill_value=0,
-            dtype=np.int8,
+            dtype=np.uint8,
         )
 
         expected_scores = np.ma.masked_array(
@@ -383,7 +383,7 @@ class TestComputeScores:
                 [False, False, False, True],
             ],
             fill_value=0,
-            dtype=np.float64,
+            dtype=np.float16,
         )
 
         assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
@@ -411,14 +411,14 @@ class TestComputeScores:
             [[0, 1], [1, 0]],
             mask=[[True, False], [False, True]],
             fill_value=0,
-            dtype=np.int8,
+            dtype=np.uint8,
         )
 
         expected_scores = np.ma.masked_array(
             [[0, 0], [0, 0]],
             mask=[[True, False], [False, True]],
             fill_value=0,
-            dtype=np.float64,
+            dtype=np.float16,
         )
 
         assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
@@ -446,14 +446,14 @@ class TestComputeScores:
             [[0, 0], [0, 0]],
             mask=[[True, True], [True, True]],
             fill_value=0,
-            dtype=np.int8,
+            dtype=np.uint8,
         )
 
         expected_scores = np.ma.masked_array(
             [[0, 0], [0, 0]],
             mask=[[True, True], [True, True]],
             fill_value=0,
-            dtype=np.float64,
+            dtype=np.float16,
         )
 
         assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
@@ -481,14 +481,14 @@ class TestComputeScores:
             [[0, 0], [1, 0]],
             mask=[[True, True], [False, True]],
             fill_value=0,
-            dtype=np.int8,
+            dtype=np.uint8,
         )
 
         expected_scores = np.ma.masked_array(
             [[0, 0], [0, 0]],
             mask=[[True, True], [False, True]],
             fill_value=0,
-            dtype=np.float64,
+            dtype=np.float16,
         )
 
         assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
@@ -517,14 +517,14 @@ class TestComputeScores:
             [[0, 0], [1, 0]],
             mask=[[True, True], [False, True]],
             fill_value=0,
-            dtype=np.int8,
+            dtype=np.uint8,
         )
 
         expected_scores = np.ma.masked_array(
             [[0, 0], [0.5, 0]],
             mask=[[True, True], [False, True]],
             fill_value=0,
-            dtype=np.float64,
+            dtype=np.float16,
         )
 
         assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
@@ -553,14 +553,14 @@ class TestComputeScores:
             [[0, 1], [0, 0]],
             mask=[[True, False], [True, True]],
             fill_value=0,
-            dtype=np.int8,
+            dtype=np.uint8,
         )
 
         expected_scores = np.ma.masked_array(
             [[0, 1.0], [0, 0]],
             mask=[[True, False], [True, True]],
             fill_value=0,
-            dtype=np.float64,
+            dtype=np.float16,
         )
 
         assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
@@ -590,14 +590,14 @@ class TestComputeScores:
             [[0, 0], [2, 0]],
             mask=[[True, True], [False, True]],
             fill_value=0,
-            dtype=np.int8,
+            dtype=np.uint8,
         )
 
         expected_scores = np.ma.masked_array(
             [[0, 0], [1.0, 0]],
             mask=[[True, True], [False, True]],
             fill_value=0,
-            dtype=np.float64,
+            dtype=np.float16,
         )
 
         assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
@@ -666,7 +666,7 @@ class TestScoresToDataFrame:
                 {"id1": "b", "id2": "d", "n_loci_used": 0, "score": np.NaN},
                 {"id1": "c", "id2": "d", "n_loci_used": 0, "score": np.NaN},
             ]
-        ).astype({"n_loci_used": "uint8", "score": "Float64"})
+        ).astype({"n_loci_used": "uint8", "score": "Float32"})
 
         expected["id1"] = pd.Categorical(
             expected["id1"], categories=["a", "b", "c", "d"]
@@ -675,7 +675,7 @@ class TestScoresToDataFrame:
             expected["id2"], categories=["a", "b", "c", "d"]
         )
 
-        pd.testing.assert_frame_equal(observed, expected)
+        pd.testing.assert_frame_equal(observed, expected, rtol=1e-3)
 
     def test_tanabe_scores_array_to_full_df(self):
         alleles = pd.DataFrame(
@@ -745,7 +745,7 @@ class TestScoresToDataFrame:
                 {"id1": "d", "id2": "b", "n_loci_used": 0, "score": np.NaN},
                 {"id1": "d", "id2": "c", "n_loci_used": 0, "score": np.NaN},
             ]
-        ).astype({"n_loci_used": "uint8", "score": "Float64"})
+        ).astype({"n_loci_used": "uint8", "score": "Float32"})
 
         expected["id1"] = pd.Categorical(
             expected["id1"], categories=["a", "b", "c", "d"]
@@ -754,7 +754,7 @@ class TestScoresToDataFrame:
             expected["id2"], categories=["a", "b", "c", "d"]
         )
 
-        pd.testing.assert_frame_equal(observed, expected)
+        pd.testing.assert_frame_equal(observed, expected, rtol=1e-3)
 
     def test_mvr_scores_array_to_df(self):
         alleles = pd.DataFrame(
@@ -819,7 +819,7 @@ class TestScoresToDataFrame:
                 {"id1": "d", "id2": "a", "n_loci_used": 4, "score": 0},
                 {"id1": "d", "id2": "c", "n_loci_used": 6, "score": 0},
             ]
-        ).astype({"n_loci_used": "uint8", "score": "Float64"})
+        ).astype({"n_loci_used": "uint8", "score": "Float32"})
 
         expected["id1"] = pd.Categorical(
             expected["id1"], categories=["a", "b", "c", "d"]
@@ -828,7 +828,7 @@ class TestScoresToDataFrame:
             expected["id2"], categories=["a", "b", "c", "d"]
         )
 
-        pd.testing.assert_frame_equal(observed, expected)
+        pd.testing.assert_frame_equal(observed, expected, rtol=1e-3)
 
     def test_mvr_scores_array_to_full_df(self):
         alleles = pd.DataFrame(
@@ -895,7 +895,7 @@ class TestScoresToDataFrame:
                 {"id1": "d", "id2": "b", "n_loci_used": 0, "score": np.NaN},
                 {"id1": "d", "id2": "c", "n_loci_used": 6, "score": 0},
             ]
-        ).astype({"n_loci_used": "uint8", "score": "Float64"})
+        ).astype({"n_loci_used": "uint8", "score": "Float32"})
 
         expected["id1"] = pd.Categorical(
             expected["id1"], categories=["a", "b", "c", "d"]
@@ -904,4 +904,4 @@ class TestScoresToDataFrame:
             expected["id2"], categories=["a", "b", "c", "d"]
         )
 
-        pd.testing.assert_frame_equal(observed, expected)
+        pd.testing.assert_frame_equal(observed, expected, rtol=1e-3)

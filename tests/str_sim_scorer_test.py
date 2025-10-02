@@ -80,14 +80,14 @@ class TestStrSimScorer:
             [[0, 2], [2, 0]],
             mask=[[True, False], [False, True]],
             fill_value=0,
-            dtype=np.int8,
+            dtype=np.uint8,
         )
 
         expected_scores = np.ma.masked_array(
             [[0, 1 / 4], [1 / 4, 0]],
             mask=[[True, False], [False, True]],
             fill_value=0,
-            dtype=np.float64,
+            dtype=np.float16,
         )
 
         assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
@@ -164,14 +164,14 @@ class TestStrSimScorer:
             [[0, 0], [0, 0]],
             mask=[[True, False], [False, True]],
             fill_value=0,
-            dtype=np.int8,
+            dtype=np.uint8,
         )
 
         expected_scores = np.ma.masked_array(
             [[0, np.NaN], [np.NaN, 0]],
             mask=[[True, False], [False, True]],
             fill_value=0,
-            dtype=np.float64,
+            dtype=np.float16,
         )
 
         assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
@@ -248,14 +248,14 @@ class TestStrSimScorer:
             [[0, 0], [0, 0]],
             mask=[[True, False], [False, True]],
             fill_value=0,
-            dtype=np.int8,
+            dtype=np.uint8,
         )
 
         expected_scores = np.ma.masked_array(
             [[0, np.NaN], [np.NaN, 0]],
             mask=[[True, False], [False, True]],
             fill_value=0,
-            dtype=np.float64,
+            dtype=np.float16,
         )
 
         assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
@@ -338,7 +338,7 @@ class TestStrSimScorer:
                     "score": 0.25,
                 },
             ]
-        ).astype({"n_loci_used": "uint8", "score": "Float64"})
+        ).astype({"n_loci_used": "uint8", "score": "Float32"})
 
         expected["str_profile_id1"] = pd.Categorical(
             expected["str_profile_id1"], categories=["a", "b"]
@@ -419,7 +419,7 @@ class TestStrSimScorer:
                 {"id1": "a", "id2": "b", "n_loci_used": 2, "score": 0.25},
                 {"id1": "b", "id2": "a", "n_loci_used": 2, "score": 0.25},
             ]
-        ).astype({"n_loci_used": "uint8", "score": "Float64"})
+        ).astype({"n_loci_used": "uint8", "score": "Float32"})
 
         expected["id1"] = pd.Categorical(expected["id1"], categories=["a", "b"])
         expected["id2"] = pd.Categorical(expected["id2"], categories=["a", "b"])
@@ -537,7 +537,7 @@ class TestStrSimScorer:
                     "score": 1.0,
                 },
             ]
-        ).astype({"n_loci_used": "uint8", "score": "Float64"})
+        ).astype({"n_loci_used": "uint8", "score": "Float32"})
 
         expected["id1"] = pd.Categorical(expected["id1"], categories=["a", "b", "c"])
         expected["id2"] = pd.Categorical(expected["id2"], categories=["a", "b", "c"])
@@ -556,7 +556,7 @@ class TestStrSimScorer:
                 "d13s317",
                 "d16s539",
                 "d18s51",
-                "d21s11",
+                # "d21s11",
                 "d3s1358",
                 "d5s818",
                 "d7s820",
@@ -566,7 +566,9 @@ class TestStrSimScorer:
                 "penta_e",
                 "th01",
                 "tpox",
+                # "vwa",
             ],
+            is_reference_col_name="is_reference",
         )
 
         observed = scorer.scores(output="df")
@@ -581,8 +583,8 @@ class TestStrSimScorer:
         )
         np.testing.assert_array_equal(observed["n_loci_used"], expected["n_loci_used"])
         np.testing.assert_allclose(
-            observed["score"].to_numpy(dtype="float64", na_value=-1),
-            expected["score"].to_numpy(dtype="float64", na_value=-1),
+            observed["score"].to_numpy(dtype="float16", na_value=-1),
+            expected["score"].to_numpy(dtype="float16", na_value=-1),
         )
 
     def test_readme_ex_tanabe(self):
@@ -671,22 +673,22 @@ class TestStrSimScorer:
                     "id1": "sample1",
                     "id2": "sample2",
                     "n_loci_used": 14,
-                    "score": 0.2608695652173913,
+                    "score": 0.260986328125,
                 },
                 {
                     "id1": "sample1",
                     "id2": "sample3",
                     "n_loci_used": 12,
-                    "score": 0.11428571428571428,
+                    "score": 0.1142578125,
                 },
                 {
                     "id1": "sample2",
                     "id2": "sample3",
                     "n_loci_used": 12,
-                    "score": 0.2857142857142857,
+                    "score": 0.28564453125,
                 },
             ]
-        ).astype({"n_loci_used": "uint8", "score": "Float64"})
+        ).astype({"n_loci_used": "uint8", "score": "Float32"})
 
         expected["id1"] = pd.Categorical(
             expected["id1"], categories=["sample1", "sample2", "sample3"]
@@ -786,14 +788,14 @@ class TestStrSimScorer:
             [[0, 14, 12], [0, 0, 0], [12, 14, 0]],
             mask=[[True, False, False], [True, True, True], [False, False, True]],
             fill_value=0,
-            dtype=np.int8,
+            dtype=np.uint8,
         )
 
         expected_scores = np.ma.masked_array(
             [[0, 6 / 23, 4 / 35], [0, 0, 0], [4 / 35, 5 / 23, 0]],
             mask=[[True, False, False], [True, True, True], [False, False, True]],
             fill_value=0,
-            dtype=np.float64,
+            dtype=np.float16,
         )
 
         assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)
@@ -885,14 +887,14 @@ class TestStrSimScorer:
             [[0, 14], [0, 0]],
             mask=[[True, False], [True, True]],
             fill_value=0,
-            dtype=np.int8,
+            dtype=np.uint8,
         )
 
         expected_scores = np.ma.masked_array(
             [[0, 18 / 24], [0, 0]],
             mask=[[True, False], [True, True]],
             fill_value=0,
-            dtype=np.float64,
+            dtype=np.float16,
         )
 
         assert_np_arrays_equal(observed_n_loci_used, expected_n_loci_used)

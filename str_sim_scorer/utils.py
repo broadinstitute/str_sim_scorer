@@ -25,6 +25,8 @@ def collect_alleles(
     :return: a data frame of unique (sample ID, locus, allele count) records
     """
 
+    logging.info("Collecting alleles")
+
     # save the sample IDs as a category now incase `alleles` end up having zero rows
     sample_id_dtype = pd.CategoricalDtype(
         categories=df.sort_values(sample_id_col_name)[
@@ -82,6 +84,8 @@ def count_matching_alleles(
     :return: a symmetric matrix counting the matching alleles for pairs of samples
     """
 
+    logging.info("Counting matching alleles")
+
     allele_presence = df.copy()
 
     # create indicator before pivoting into a sparse array
@@ -98,13 +102,13 @@ def count_matching_alleles(
 
     if len(allele_presence) == 0:
         # this might happen if intial _df has no rows
-        return np.zeros((len(sample_ids), len(sample_ids)), dtype=np.uint16)
+        return np.zeros((len(sample_ids), len(sample_ids)), dtype=np.uint8)
 
     # ensure pivot has a column for every sample ID
     allele_presence = allele_presence.reindex(columns=sample_ids, fill_value=False)
 
     # convert to sparse matrix (sample_id_col_name by locus_allele_cols)
-    x = sparse.csc_array(allele_presence, dtype=np.uint16)
+    x = sparse.csc_array(allele_presence, dtype=np.uint8)
 
     # get symmetric matrix (ID by ID) of pairwise intersection set sizes
     return chunked_gram_matrix(x, max_chunk_size=500)
@@ -123,7 +127,7 @@ def chunked_gram_matrix(x: sparse.csc_array, max_chunk_size: int) -> np.ndarray:
     n_chunks = ceil(n_col / max_chunk_size)
     chunk_size = n_col / n_chunks
 
-    y = np.zeros((n_col, n_col), dtype=np.uint16)
+    y = np.zeros((n_col, n_col), dtype=np.uint8)
 
     def compute_chunk(i: int) -> Tuple[int, int, np.ndarray]:
         """
@@ -139,7 +143,7 @@ def chunked_gram_matrix(x: sparse.csc_array, max_chunk_size: int) -> np.ndarray:
         i2 = min(ceil((i + 1) * chunk_size), n_col)
 
         chunk = x[:, i1:i2]  # pyright: ignore
-        result = chunk.T.dot(x).toarray().astype(np.uint16)
+        result = chunk.T.dot(x).toarray().astype(np.uint8)
 
         return i1, i2, result
 
@@ -174,6 +178,8 @@ def compute_scores(
     :return: a tuple of (1) masked array counting loci used for pairs of samples and (2)
     masked array of scores
     """
+
+    logging.info("Computing scores")
 
     if reference_sample_ids is None:
         reference_sample_ids = []
@@ -222,6 +228,8 @@ def compute_scores(
         n_shared_alleles,
         mask=mvr_mask,
     )
+
+    logging.info("Combining scores arrays")
 
     # take the union of the matrices under the two modes
     n_loci_used = np.ma.masked_array(
@@ -299,6 +307,8 @@ def compute_tanabe_scores(
     masked array of Tanabe scores
     """
 
+    logging.info("Computing Tanabe scores")
+
     locus_presence = df.copy()
 
     # create indicator of there being at least one allele at a locus+sample
@@ -317,19 +327,20 @@ def compute_tanabe_scores(
     if len(locus_presence) == 0:
         # return empty arrays
         return np.ma.masked_array(
-            np.zeros_like(mask), mask=mask, fill_value=0, dtype=np.int8
+            np.zeros_like(mask), mask=mask, fill_value=0, dtype=np.uint8
         ), np.ma.masked_array(
-            np.full_like(mask, fill_value=np.NaN, dtype=np.float64),
+            np.full_like(mask, fill_value=np.NaN, dtype=np.float16),
             mask=mask,
             fill_value=0,
-            dtype=np.float64,
+            dtype=np.float16,
         )
 
     # ensure pivot has a row for every sample ID
     locus_presence = locus_presence.reindex(index=sample_ids, fill_value=0)
 
     # we now have an array of sample IDs (rows) and locus counts (cols)
-    n_alleles_at_locus = np.array(locus_presence)
+    n_alleles_at_locus = np.array(locus_presence, dtype=np.uint8)
+    del locus_presence
 
     # Minkowski addition gives us the pairwise sums of the rows
     x = (n_alleles_at_locus[:, None] + n_alleles_at_locus).reshape(
@@ -338,7 +349,7 @@ def compute_tanabe_scores(
 
     # construct another matrix of the same shape, but this time use 0/1 to indicate
     # which loci are present in both profiles for each pair
-    has_alleles_at_locus = n_alleles_at_locus.copy()
+    has_alleles_at_locus = n_alleles_at_locus
     has_alleles_at_locus[has_alleles_at_locus > 0] = 1
 
     # tile `has_alleles_at_locus` into same shape as `x`
@@ -357,8 +368,9 @@ def compute_tanabe_scores(
     scores = np.divide(
         2.0 * n_shared_alleles,
         n_total_alleles,
-        out=np.full_like(n_shared_alleles, fill_value=np.nan, dtype=np.float64),
+        out=np.full_like(n_shared_alleles, fill_value=np.nan, dtype=np.float16),
         where=n_total_alleles != 0,
+        dtype=np.float16,
     )
 
     # calculate a symmetric array of the number of loci used in score calculation
@@ -367,8 +379,8 @@ def compute_tanabe_scores(
     )
 
     return (
-        np.ma.masked_array(n_loci_used, mask=mask, fill_value=0, dtype=np.int8),
-        np.ma.masked_array(scores, mask=mask, fill_value=0, dtype=np.float64),
+        np.ma.masked_array(n_loci_used, mask=mask, fill_value=0, dtype=np.uint8),
+        np.ma.masked_array(scores, mask=mask, fill_value=0, dtype=np.float16),
     )
 
 
@@ -400,6 +412,8 @@ def compute_master_vs_reference_scores(
     masked array of masters vs. reference scores
     """
 
+    logging.info("Computing master vs. reference scores")
+
     # the subset of the diagonal for the ref elements gives the number of alleles
     # for reference samples
     n_ref_alleles_vec = n_shared_alleles[idx_is_ref, idx_is_ref]
@@ -410,20 +424,22 @@ def compute_master_vs_reference_scores(
     scores = np.divide(
         n_shared_alleles,
         n_ref_alleles,
-        out=np.full_like(n_shared_alleles, fill_value=np.nan, dtype=np.float64),
+        out=np.full_like(n_shared_alleles, fill_value=np.nan, dtype=np.float16),
         where=n_ref_alleles != 0,
+        dtype=np.float16,
     )
 
     # can do a direct count of unique loci for reference samples
     n_loci_used_vec = np.array(
-        df.groupby(sample_id_col_name, observed=False)[locus_col_name].nunique()
+        df.groupby(sample_id_col_name, observed=False)[locus_col_name].nunique(),
+        dtype=np.uint8,
     )[idx_is_ref]
-    n_loci_used = np.zeros_like(n_shared_alleles, dtype=np.int8)
+    n_loci_used = np.zeros_like(n_shared_alleles, dtype=np.uint8)
     n_loci_used[:, idx_is_ref] = n_loci_used_vec[None, :]
 
     return (
-        np.ma.masked_array(n_loci_used, mask=mask, fill_value=0, dtype=np.int8),
-        np.ma.masked_array(scores, mask=mask, fill_value=0, dtype=np.float64),
+        np.ma.masked_array(n_loci_used, mask=mask, fill_value=0, dtype=np.uint8),
+        np.ma.masked_array(scores, mask=mask, fill_value=0, dtype=np.float16),
     )
 
 
@@ -452,6 +468,8 @@ def scores_array_to_df(
         'score'
     ]```
     """
+
+    logging.info("Converting scores array to data frame")
 
     if reference_sample_ids is None:
         reference_sample_ids = []
@@ -485,7 +503,7 @@ def scores_array_to_df(
                 "score": scores[idx].data,
             }
         )
-        .astype({"n_loci_used": "uint8", "score": "Float64"})
+        .astype({"n_loci_used": "uint8", "score": "Float32"})
         .sort_values([f"{sample_id_col_name}1", f"{sample_id_col_name}2"])
     )
 
