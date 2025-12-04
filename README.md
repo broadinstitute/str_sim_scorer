@@ -1,5 +1,3 @@
-from str_sim_scorer import StrSimScorer
-
 # STR Similarity Scorer
 
 This repository contains a Python package to compute the [similarity score](https://www.cellosaurus.org/str-search/help.html) for pairs of records in an input data frame, some of which may be optionally specified as reference profiles.
