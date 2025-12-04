@@ -10,7 +10,7 @@ Install `str_sim_scorer` [from PyPI](https://pypi.org/project/str_sim_scorer/) u
 
 ## Usage
 
-The `StrSimScorer` class provides an object-oriented interface with caching for efficient computation:
+The `StrSimScorer` class provides a basic object-oriented interface:
 
 ```py
 import pandas as pd
